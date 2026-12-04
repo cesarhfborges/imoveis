@@ -54,7 +54,9 @@ public record ConfiguracaoDto(
         /** Etapas e anotações nos contatos recebidos (nulo mantém o valor atual). */
         Boolean etapasContatos,
         /** Agendamento de visitas (nulo mantém o valor atual). */
-        Boolean agendamentoVisita) {
+        Boolean agendamentoVisita,
+        /** Layout padrão dos resultados da busca: LISTA ou GRADE (nulo mantém o valor atual). */
+        @Pattern(regexp = "LISTA|GRADE") String layoutBusca) {
 
     public static ConfiguracaoDto of(Configuracao c) {
         return new ConfiguracaoDto(c.getNomeApp(), c.getSlogan(), c.getLogoUrl(), c.getLogoEscuroUrl(),
@@ -65,7 +67,7 @@ public record ConfiguracaoDto(
                 c.isAbrirAnuncioNovaJanela(), c.getTelefoneAnunciante(), c.isSimulacaoFinanciamento(),
                 c.isAlertaQuedaPreco(), c.isImpressaoAnuncio(), c.isAutoExclusaoConta(), c.getDiasEsperaExclusao(),
                 c.isVistosRecentes(), c.isRelatorioAnuncio(), c.isSitemapSeo(), c.isEtapasContatos(),
-                c.isAgendamentoVisita());
+                c.isAgendamentoVisita(), c.getLayoutBusca());
     }
 
     public void aplicar(Configuracao c) {
@@ -124,6 +126,9 @@ public record ConfiguracaoDto(
         }
         if (agendamentoVisita != null) {
             c.setAgendamentoVisita(agendamentoVisita);
+        }
+        if (layoutBusca != null) {
+            c.setLayoutBusca(layoutBusca);
         }
     }
 }

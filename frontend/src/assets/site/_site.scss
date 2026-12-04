@@ -740,6 +740,23 @@ body {
     margin-bottom: 1rem;
 }
 
+.busca__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    /* layout "lado a lado": cartões verticais em colunas que se ajustam à largura disponível */
+    &--grade {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+        /* o host do componente ocupa a célula inteira, para todos os cartões da linha terem a mesma altura */
+        > app-imovel-card {
+            display: block;
+            height: 100%;
+        }
+    }
+}
+
 .busca__titulo {
     font-size: 1.15rem;
     font-weight: 700;
@@ -839,6 +856,23 @@ body {
     }
     &:hover app-imovel-foto {
         transform: scale(1.03);
+    }
+}
+
+/* cartão vertical (busca no layout "lado a lado"): foto em cima em qualquer largura de tela */
+.imovel-card--grade {
+    height: 100%;
+    @media (min-width: 768px) {
+        flex-direction: column;
+        min-height: 0;
+    }
+    .imovel-card__foto {
+        width: 100%;
+        max-width: none;
+        aspect-ratio: 16 / 10;
+    }
+    .imovel-card__preco {
+        font-size: 1.15rem;
     }
 }
 

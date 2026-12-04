@@ -16,7 +16,7 @@ import { MessageModule } from 'primeng/message';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
-import { Configuracao, EXIBICOES_TELEFONE, ExibicaoTelefone } from '@/app/core/models/models';
+import { Configuracao, EXIBICOES_TELEFONE, ExibicaoTelefone, LAYOUTS_BUSCA, LayoutBusca } from '@/app/core/models/models';
 import { ConfigService } from '@/app/core/services/config.service';
 import { ThemeChoice, ThemeService, PresetName } from '@/app/core/services/theme.service';
 import { mensagemErro } from '@/app/core/services/api.service';
@@ -582,6 +582,29 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
                                         }
                                     </div>
                                 </section>
+
+                                <!-- Layout padrão dos resultados da busca -->
+                                <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="rg-layout">
+                                    <div>
+                                        <h3 id="rg-layout" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-th-large text-primary" aria-hidden="true"></i> Resultados da busca</h3>
+                                        <p class="text-sm text-muted-color mt-1 mb-0">Como os imóveis aparecem em /venda, /aluguel, /imovel-novo e /temporada. O visitante pode trocar pelo seletor da própria busca, e a escolha dele fica guardada no navegador.</p>
+                                    </div>
+                                    <div role="radiogroup" aria-labelledby="rg-layout" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        @for (o of layoutsBusca; track o.value) {
+                                            <label
+                                                [for]="'cf-layout-' + o.value"
+                                                class="flex items-start gap-3 p-3 rounded-border border cursor-pointer transition-colors hover:border-primary"
+                                                [class]="seo().layoutBusca === o.value ? 'border-primary bg-primary-50 dark:bg-primary-950/40' : 'border-surface'"
+                                            >
+                                                <p-radiobutton formControlName="layoutBusca" name="layoutBusca" [value]="o.value" [inputId]="'cf-layout-' + o.value" class="mt-0.5" />
+                                                <span class="flex flex-col gap-1 min-w-0">
+                                                    <span class="font-medium flex items-center gap-2"><i [class]="o.icone + ' text-primary'" aria-hidden="true"></i> {{ o.label }}</span>
+                                                    <span class="text-sm text-muted-color">{{ o.dica }}</span>
+                                                </span>
+                                            </label>
+                                        }
+                                    </div>
+                                </section>
                             </div>
 
                             <!-- Prévia do contato -->
@@ -686,6 +709,7 @@ export class ConfiguracoesPage {
         sitemapSeo: [true],
         etapasContatos: [true],
         agendamentoVisita: [true],
+        layoutBusca: this.fb.control<LayoutBusca>('LISTA'),
         autoExclusaoConta: [true],
         diasEsperaExclusao: [7]
     });
@@ -694,6 +718,7 @@ export class ConfiguracoesPage {
     readonly diasEspera = [1, 2, 3, 5, 7, 10, 15, 30, 60, 90].map((d) => ({ value: d, label: d === 1 ? '1 dia' : `${d} dias` }));
 
     readonly exibicoesTelefone = EXIBICOES_TELEFONE;
+    readonly layoutsBusca = LAYOUTS_BUSCA;
     /**
      * Liga/desliga da aba Regras, agrupados por assunto, com o efeito de cada estado.
      * A aba Regras é o lugar dos recursos que o administrador ativa ou desativa no site: regra nova entra aqui
@@ -901,6 +926,7 @@ export class ConfiguracoesPage {
             sitemapSeo: c.sitemapSeo ?? true,
             etapasContatos: c.etapasContatos ?? true,
             agendamentoVisita: c.agendamentoVisita ?? true,
+            layoutBusca: c.layoutBusca ?? 'LISTA',
             autoExclusaoConta: c.autoExclusaoConta ?? true,
             diasEsperaExclusao: c.diasEsperaExclusao ?? 7
         });

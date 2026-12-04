@@ -640,6 +640,8 @@ export interface Configuracao {
     etapasContatos: boolean;
     /** Regra: agendamento de visitas pela página do imóvel. */
     agendamentoVisita: boolean;
+    /** Layout padrão dos resultados da busca (o visitante pode trocar na própria busca). */
+    layoutBusca: LayoutBusca;
     /** Regra: "Remover conta" em Meus dados (o próprio usuário pede a remoção definitiva). */
     autoExclusaoConta: boolean;
     /** Dias entre o pedido de remoção da conta e a remoção definitiva (1 a 90). */
@@ -1361,6 +1363,14 @@ export const EXIBICOES_TELEFONE: { value: ExibicaoTelefone; label: string; dica:
     { value: 'MOSTRAR', label: 'Mostrar', dica: 'O telefone aparece completo para todos os visitantes.' },
     { value: 'MOSTRAR_APENAS_LOGADO', label: 'Mostrar apenas para quem está logado', dica: 'Aparece só o início, ex.: (61) 99999…; o número completo aparece ao clicar em "Ver telefone", para quem entrou na conta.' },
     { value: 'OCULTAR', label: 'Ocultar', dica: 'O telefone do anunciante não aparece no site; o contato fica só pelo formulário.' }
+];
+
+/** Layout dos resultados da busca: um cartão horizontal por linha ou cartões lado a lado (Configurações > Regras). */
+export type LayoutBusca = 'LISTA' | 'GRADE';
+
+export const LAYOUTS_BUSCA: { value: LayoutBusca; label: string; icone: string; dica: string }[] = [
+    { value: 'LISTA', label: 'Lista', icone: 'pi pi-list', dica: 'Um imóvel por linha, com a foto à esquerda e todos os detalhes ao lado.' },
+    { value: 'GRADE', label: 'Lado a lado', icone: 'pi pi-th-large', dica: 'Cartões verticais lado a lado, com a foto em cima; cabem mais imóveis na tela.' }
 ];
 
 // ---------------------------------------------------------------- perfil público de anunciantes
