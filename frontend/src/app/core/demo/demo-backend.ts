@@ -1414,7 +1414,9 @@ export class DemoBackend {
         if (url === '/app/admin/configuracao') {
             if (m === 'PUT') {
                 if (!b.nomeApp) throw new DemoError(400, 'Informe o nome do app');
-                this.db.config = { ...this.db.config, ...b };
+                // como no backend: topos nulo = mantém o que está salvo
+                const { topos, ...resto } = b;
+                this.db.config = { ...this.db.config, ...resto, ...(topos != null ? { topos } : {}) };
                 this.salvarDb();
             }
             return this.db.config;

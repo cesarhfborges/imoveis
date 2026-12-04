@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { TelefonePipe } from '@/app/core/pipes/formatos';
 import { Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { CadastroForm } from '@/app/shared/components/cadastro-form';
-import { HeroDecor } from '@/app/shared/components/hero-decor';
+import { TopoFaixa } from '@/app/shared/components/topo-faixa';
+import { topoDaPagina } from '@/app/core/models/models';
 import { ConfigService } from '@/app/core/services/config.service';
 import { AuthService } from '@/app/core/services/auth.service';
 
@@ -14,23 +15,10 @@ import { AuthService } from '@/app/core/services/auth.service';
  */
 @Component({
     selector: 'app-anunciar-page',
-    imports: [RouterLink, CadastroForm, HeroDecor, TelefonePipe],
+    imports: [RouterLink, CadastroForm, TopoFaixa, TelefonePipe],
     template: `
-        <section class="hero anunciar-topo" aria-labelledby="anunciar-titulo">
-            <app-hero-decor />
-            <div class="site-container anunciar-topo__grade">
-                <div class="hero__texto">
-                    <span class="hero__chapeu"><i class="pi pi-verified" aria-hidden="true"></i> Exclusivo para corretores e imobiliárias</span>
-                    <h1 id="anunciar-titulo">Seu imóvel anunciado <span class="hero__destaque">em nosso portal</span></h1>
-                    <p class="hero__sub">Alugar ou vender é mais fácil do que você imagina. Faça o cadastro, publique seus anúncios pelo painel e receba os contatos dos interessados.</p>
-                    <ul class="hero__selos">
-                        <li><i class="pi pi-images" aria-hidden="true"></i> Anúncios com fotos e mapa</li>
-                        <li><i class="pi pi-inbox" aria-hidden="true"></i> Contatos direto no painel</li>
-                        <li><i class="pi pi-chart-line" aria-hidden="true"></i> Visualizações de cada anúncio</li>
-                    </ul>
-                </div>
-            </div>
-        </section>
+        <!-- aparência e textos definidos em /admin/configuracoes > Topos das páginas -->
+        <section appTopoFaixa class="anunciar-topo" [topo]="topo()" grade="anunciar-topo__grade" tituloId="anunciar-titulo" iconeChapeu="pi-verified" aria-labelledby="anunciar-titulo"></section>
 
         <div class="site-container anunciar">
             <div class="anunciar__info">
@@ -101,6 +89,8 @@ export class AnunciarPage {
     private config = inject(ConfigService);
     auth = inject(AuthService);
     cfg = this.config.config;
+    /** Faixa do topo (aparência e textos de Configurações > Topos das páginas). */
+    topo = computed(() => topoDaPagina(this.cfg().topos, 'anunciar'));
 
     passos = [
         { titulo: 'Cadastre-se', texto: 'Informe seus dados e o CRECI, como corretor ou imobiliária.' },

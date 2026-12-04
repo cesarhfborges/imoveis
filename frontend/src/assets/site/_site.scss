@@ -1049,10 +1049,82 @@ body {
     overflow: hidden;
     color: #fff;
     padding: 2.75rem 0 3.5rem;
-    background:
-        radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--p-primary-500), transparent 55%), transparent 55%), linear-gradient(160deg, var(--p-primary-950, #0b1a33) 0%, var(--p-primary-800, #152a4a) 55%, var(--p-primary-700, #1c3c6d) 100%);
+    /* --hero-fundo: fundo personalizado em Configurações > Topos das páginas (componente app-topo-faixa) */
+    background: var(
+        --hero-fundo,
+        radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--p-primary-500), transparent 55%), transparent 55%),
+        linear-gradient(160deg, var(--p-primary-950, #0b1a33) 0%, var(--p-primary-800, #152a4a) 55%, var(--p-primary-700, #1c3c6d) 100%)
+    );
     @media (min-width: 992px) {
         padding: 4.5rem 0 5rem;
+    }
+}
+
+/* prévia da faixa em /admin/configuracoes > Topos das páginas: a faixa real, desenhada com o dobro da largura
+   e reduzida pela metade (zoom afeta o layout, então ocupa exatamente a largura do quadro) */
+.topo-previa {
+    zoom: 0.5;
+    width: 100%;
+    pointer-events: none;
+    user-select: none;
+    .site-container {
+        max-width: none;
+    }
+}
+
+/* alturas da faixa (a .anunciar-topo, mais abaixo, mantém o espaço inferior para o cartão do formulário) */
+.hero--compacta {
+    padding: 1.75rem 0 2.25rem;
+    @media (min-width: 992px) {
+        padding: 2.5rem 0 3rem;
+    }
+}
+
+.hero--ampla {
+    padding: 4rem 0 5rem;
+    @media (min-width: 992px) {
+        padding: 7rem 0 8rem;
+    }
+}
+
+/* texto escuro, para fundos claros (cor sólida, degradê ou imagem clara) */
+.hero--texto-escuro {
+    color: var(--p-surface-900);
+    .hero__texto h1 {
+        color: var(--p-surface-900);
+    }
+    .hero__sub {
+        color: var(--p-surface-700);
+    }
+    .hero__chapeu {
+        color: var(--p-surface-900);
+        background: rgb(255 255 255 / 0.6);
+        border-color: rgb(0 0 0 / 0.12);
+        i {
+            color: var(--p-primary-700);
+        }
+    }
+    .hero__selos {
+        color: var(--p-surface-800);
+        i {
+            background: rgb(0 0 0 / 0.07);
+            color: var(--p-primary-700);
+        }
+    }
+    .hero__destaque {
+        background: var(--hero-destaque, linear-gradient(90deg, var(--p-primary-700), var(--p-primary-500)));
+        -webkit-background-clip: text;
+        background-clip: text;
+        &::after {
+            filter: invert(1);
+            opacity: 0.35;
+        }
+    }
+    .hero__decor::before {
+        background-image: linear-gradient(rgb(0 0 0 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(0 0 0 / 0.05) 1px, transparent 1px);
+    }
+    .hero__skyline {
+        fill: #000;
     }
 }
 
@@ -1159,7 +1231,7 @@ body {
     position: relative;
     display: inline-block;
     white-space: nowrap;
-    background: linear-gradient(90deg, var(--p-primary-200), #a5f3fc);
+    background: var(--hero-destaque, linear-gradient(90deg, var(--p-primary-200), #a5f3fc));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

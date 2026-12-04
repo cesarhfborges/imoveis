@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { Router, RouterLink } from '@angular/router';
 import { AccordionModule } from 'primeng/accordion';
 import { SkeletonModule } from 'primeng/skeleton';
-import { ImovelFiltro, ImovelResumo, OpcoesBusca } from '@/app/core/models/models';
+import { ImovelFiltro, ImovelResumo, OpcoesBusca, topoDaPagina } from '@/app/core/models/models';
 import { ImovelService } from '@/app/core/services/imovel.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { AuthService } from '@/app/core/services/auth.service';
@@ -10,34 +10,17 @@ import { ContaService } from '@/app/core/services/conta.service';
 import { DadosEstruturadosService, siteJsonLd } from '@/app/core/services/dados-estruturados.service';
 import { FiltrosBusca } from '@/app/shared/components/filtros-busca';
 import { ImovelCardMini } from '@/app/shared/components/imovel-card-mini';
-import { HeroDecor } from '@/app/shared/components/hero-decor';
+import { TopoFaixa } from '@/app/shared/components/topo-faixa';
 
 /** Página inicial: busca em destaque, vitrine, atalhos por tipo/bairro, chamada para anunciantes e dúvidas frequentes. */
 @Component({
     selector: 'app-home-page',
-    imports: [RouterLink, AccordionModule, SkeletonModule, FiltrosBusca, ImovelCardMini, HeroDecor],
+    imports: [RouterLink, AccordionModule, SkeletonModule, FiltrosBusca, ImovelCardMini, TopoFaixa],
     template: `
-        <section class="hero" aria-labelledby="hero-titulo">
-            <app-hero-decor />
-            <div class="site-container hero__conteudo">
-                <div class="hero__texto">
-                    <span class="hero__chapeu"><i class="pi pi-sparkles" aria-hidden="true"></i> Compra, aluguel, lançamentos e temporada</span>
-                    <h1 id="hero-titulo">
-                        {{ titulo().inicio }}
-                        @if (titulo().destaque) {
-                            <span class="hero__destaque">{{ titulo().destaque }}</span>
-                        }
-                    </h1>
-                    <p class="hero__sub">Casas, apartamentos, lotes e salas para comprar ou alugar, direto com corretores e imobiliárias.</p>
-                    <ul class="hero__selos">
-                        <li><i class="pi pi-search" aria-hidden="true"></i> Busca livre, sem cadastro</li>
-                        <li><i class="pi pi-comments" aria-hidden="true"></i> Contato direto com o anunciante</li>
-                        <li><i class="pi pi-verified" aria-hidden="true"></i> Corretores com CRECI</li>
-                    </ul>
-                </div>
-                <div class="hero__busca">
-                    <app-filtros-busca variante="hero" (buscar)="buscar($event)" />
-                </div>
+        <!-- aparência e textos definidos em /admin/configuracoes > Topos das páginas -->
+        <section appTopoFaixa [topo]="topo()" grade="hero__conteudo" tituloId="hero-titulo" [tituloPadrao]="titulo()" aria-labelledby="hero-titulo">
+            <div class="hero__busca">
+                <app-filtros-busca variante="hero" (buscar)="buscar($event)" />
             </div>
         </section>
 
@@ -177,7 +160,10 @@ export class HomePage {
     private dadosEstruturados = inject(DadosEstruturadosService);
     cfg = this.config.config;
 
-    /** Título do hero dividido para destacar o fim da frase (as duas últimas palavras). */
+    /** Faixa do topo (aparência e textos de Configurações > Topos das páginas). */
+    topo = computed(() => topoDaPagina(this.cfg().topos, 'home'));
+
+    /** Título padrão do hero (quando o administrador não define um): o slogan, destacando o fim da frase. */
     titulo = computed(() => {
         const palavras = (this.cfg().slogan || 'Encontre o imóvel ideal').trim().split(/\s+/);
         const n = palavras.length >= 4 ? 2 : palavras.length > 1 ? 1 : 0;
