@@ -732,6 +732,74 @@ export interface RelatorioAnuncio {
     favoritosPorDia: PontoDia[];
     /** Mudanças de preço, da mais recente para a mais antiga. */
     precos: { em: string; anterior: number; novo: number }[];
+    /** Do interesse ao fechamento, no período. */
+    funil: FunilAnuncio;
+    /** Anúncios ativos parecidos na região (nulo se não houver nenhum). */
+    mercado: MercadoAnuncio | null;
+    qualidade: { nota: number; itens: ItemQualidade[] };
+    /** Clientes logados que abriram o anúncio no período (última vez de cada um). */
+    clientesLogados: number;
+}
+
+export interface FunilAnuncio {
+    visitas: number;
+    favoritos: number;
+    contatos: number;
+    /** Visitas presenciais pedidas no período (qualquer situação) e, delas, as confirmadas. */
+    agendamentos: number;
+    agendamentosConfirmados: number;
+    /** Contatos do período por etapa atual. */
+    etapas: Record<EtapaContato, number>;
+}
+
+/** Comparação com anúncios ativos do mesmo tipo e finalidade (bairro, ou cidade se o bairro tiver poucos). */
+export interface MercadoAnuncio {
+    escopo: 'BAIRRO' | 'CIDADE';
+    regiao: string;
+    anuncios: number;
+    precoMediano: number;
+    precoMinimo: number;
+    precoMaximo: number;
+    precoM2Mediano: number | null;
+    /** Preço/m² deste anúncio (nulo sem área útil). */
+    precoM2: number | null;
+    /** Quantos dos parecidos custam menos que este. */
+    maisBaratos: number;
+    mediaVisitas: number;
+    /** Os mais parecidos da cidade: proximidade, endereço, áreas, quartos, suítes e vagas. */
+    parecidos: ImovelParecido[];
+    precoMedioParecidos: number | null;
+    precoM2MedioParecidos: number | null;
+    /** Área útil × preço/m² médio dos mais parecidos. */
+    valorEstimado: number | null;
+}
+
+export interface ImovelParecido {
+    id: number;
+    codigo: string;
+    titulo: string;
+    bairro: string;
+    endereco: string | null;
+    preco: number;
+    areaUtil: number | null;
+    areaTotal: number | null;
+    quartos: number | null;
+    suites: number | null;
+    vagas: number | null;
+    precoM2: number | null;
+    /** Distância pelo mapa (nula sem coordenadas). */
+    distanciaKm: number | null;
+    /** Mesmo início de endereço (ex.: "SQS 108"). */
+    mesmaRua: boolean;
+    /** 0 a 100. */
+    semelhanca: number;
+}
+
+export interface ItemQualidade {
+    chave: string;
+    rotulo: string;
+    ok: boolean;
+    detalhe: string;
 }
 
 /** Valor de um dia numa série (dia em `yyyy-MM-dd`). */

@@ -1,9 +1,12 @@
 package br.com.chfb.imoveis.listing.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +20,7 @@ import br.com.chfb.imoveis.listing.dto.PainelAnuncios.Fatia;
 import br.com.chfb.imoveis.listing.dto.PainelAnuncios.PontoDia;
 import br.com.chfb.imoveis.listing.dto.PainelAnuncios.Resumo;
 import br.com.chfb.imoveis.listing.dto.RelatorioAnuncio;
+import br.com.chfb.imoveis.listing.entity.EtapaContato;
 import br.com.chfb.imoveis.listing.entity.Imovel;
 import br.com.chfb.imoveis.listing.entity.StatusAnuncio;
 import br.com.chfb.imoveis.listing.entity.TipoImovel;
@@ -120,7 +124,90 @@ public class PainelService {
         RelatorioAnuncio.Anuncio anuncio = new RelatorioAnuncio.Anuncio(id, imovel.getCodigo(), imovel.getTitulo(),
                 imovel.getStatus().name(), imovel.getPreco(), criado, diasNoAr, imovel.getVisualizacoes(),
                 painel.favoritosDoImovel(id));
-        return new RelatorioAnuncio(periodo, anuncio, resumo, comparacao, sv, sc, sf, painel.precos(id));
+        Map<String, Long> porEtapa = painel.etapasDoImovel(id, inicio.atStartOfDay(FUSO).toInstant());
+        Map<String, Long> etapas = new LinkedHashMap<>();
+        for (EtapaContato e : EtapaContato.values()) {
+            etapas.put(e.name(), porEtapa.getOrDefault(e.name(), 0L));
+        }
+        long[] agendamentos = painel.agendamentosDoImovel(id, inicio.atStartOfDay(FUSO).toInstant());
+        RelatorioAnuncio.Funil funil = new RelatorioAnuncio.Funil(resumo.visitas(), resumo.favoritos(), resumo.contatos(),
+                agendamentos[0], agendamentos[1], etapas);
+
+        return new RelatorioAnuncio(periodo, anuncio, resumo, comparacao, sv, sc, sf, painel.precos(id), funil,
+                mercado(imovel, inicio, hoje), QualidadeAnuncio.avaliar(imovel),
+                painel.clientesLogados(id, inicio.atStartOfDay(FUSO).toInstant()));
+    }
+
+    /** Mínimo de anúncios parecidos no bairro para comparar só com ele (abaixo disso, usa a cidade). */
+    private static final int MINIMO_BAIRRO = 3;
+    /** Quantos anúncios "mais parecidos" o relatório lista. */
+    private static final int LIMITE_PARECIDOS = 8;
+
+    /** Comparação com anúncios ativos do mesmo tipo e finalidade na região; nula se não houver nenhum. */
+    private RelatorioAnuncio.Mercado mercado(Imovel imovel, LocalDate inicio, LocalDate fim) {
+        String tipo = imovel.getTipo().name(), fin = imovel.getFinalidade().name();
+        PainelRepository.Semelhantes s = painel.semelhantes(imovel.getId(), tipo, fin, imovel.getUf(), imovel.getCidade(),
+                imovel.getBairro(), imovel.getPreco(), inicio, fim);
+        String escopo = "BAIRRO";
+        String regiao = imovel.getBairro() + ", " + imovel.getCidade();
+        if (s.total() < MINIMO_BAIRRO) {
+            s = painel.semelhantes(imovel.getId(), tipo, fin, imovel.getUf(), imovel.getCidade(), null, imovel.getPreco(),
+                    inicio, fim);
+            escopo = "CIDADE";
+            regiao = imovel.getCidade() + "/" + imovel.getUf();
+        }
+        if (s.total() == 0) {
+            return null;
+        }
+        BigDecimal area = imovel.getAreaUtil();
+        boolean temArea = area != null && area.signum() > 0;
+        BigDecimal precoM2 = temArea ? imovel.getPreco().divide(area, 2, RoundingMode.HALF_UP) : null;
+
+        List<RelatorioAnuncio.Parecido> parecidos = painel.parecidos(new PainelRepository.Referencia(imovel.getId(), tipo,
+                fin, imovel.getUf(), imovel.getCidade(), imovel.getBairro(), prefixoEndereco(imovel.getEndereco()), area,
+                imovel.getAreaTotal(), imovel.getQuartos(), imovel.getSuites(), imovel.getVagas(), imovel.getLatitude(),
+                imovel.getLongitude()), LIMITE_PARECIDOS);
+        BigDecimal precoMedio = media(parecidos.stream().map(RelatorioAnuncio.Parecido::preco).toList());
+        BigDecimal m2Medio = media(parecidos.stream().map(RelatorioAnuncio.Parecido::precoM2).filter(java.util.Objects::nonNull).toList());
+        BigDecimal estimado = temArea && m2Medio != null ? m2Medio.multiply(area).setScale(0, RoundingMode.HALF_UP) : null;
+
+        return new RelatorioAnuncio.Mercado(escopo, regiao, s.total(), escala(s.precoMediano()), s.precoMinimo(),
+                s.precoMaximo(), escala(s.precoM2Mediano()), precoM2, s.maisBaratos(), s.visitas() / (double) s.total(),
+                parecidos, precoMedio, m2Medio, estimado);
+    }
+
+    /**
+     * Início do endereço até o primeiro trecho com número, para achar imóveis na mesma rua/quadra:
+     * "SHIS QI 11 Bloco E" → "SHIS QI 11"; "Rua 6 Chácara 270" → "RUA 6"; sem número, as duas primeiras palavras.
+     */
+    static String prefixoEndereco(String endereco) {
+        if (endereco == null || endereco.isBlank()) {
+            return "";
+        }
+        String[] partes = endereco.trim().toUpperCase(java.util.Locale.ROOT).split("[\\s,]+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : partes) {
+            if (!sb.isEmpty()) {
+                sb.append(' ');
+            }
+            sb.append(p);
+            if (p.chars().anyMatch(Character::isDigit)) {
+                return sb.toString();
+            }
+        }
+        return partes.length >= 2 ? partes[0] + " " + partes[1] : "";
+    }
+
+    private static BigDecimal media(List<BigDecimal> valores) {
+        if (valores.isEmpty()) {
+            return null;
+        }
+        return valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(valores.size()), 2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal escala(BigDecimal v) {
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP);
     }
 
     private List<Fatia> porAnunciante() {
