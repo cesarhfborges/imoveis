@@ -100,6 +100,14 @@ public class Configuracao extends BaseEntity {
     @Column(name = "agendamento_visita")
     private boolean agendamentoVisita = true;
 
+    /** Aparência das faixas de topo (home e /anunciar), em JSON no formato de ToposSite; nulo = padrão. */
+    @Column(name = "topos", columnDefinition = "text")
+    private String topos;
+
+    /** Layout padrão dos resultados da busca: LISTA (cartões horizontais) ou GRADE (cartões lado a lado). */
+    @Column(name = "layout_busca", nullable = false, length = 10)
+    private String layoutBusca = "LISTA";
+
     /** Mostra "Remover conta" em Meus dados (o próprio usuário pede a remoção definitiva). */
     @Column(name = "auto_exclusao_conta")
     private boolean autoExclusaoConta = true;
@@ -166,6 +174,10 @@ public class Configuracao extends BaseEntity {
     public void setEtapasContatos(boolean etapasContatos) { this.etapasContatos = etapasContatos; }
     public boolean isAgendamentoVisita() { return agendamentoVisita; }
     public void setAgendamentoVisita(boolean agendamentoVisita) { this.agendamentoVisita = agendamentoVisita; }
+    public String getTopos() { return topos; }
+    public void setTopos(String topos) { this.topos = topos; }
+    public String getLayoutBusca() { return layoutBusca; }
+    public void setLayoutBusca(String layoutBusca) { this.layoutBusca = layoutBusca; }
     public boolean isVistosRecentes() { return vistosRecentes; }
     public void setVistosRecentes(boolean vistosRecentes) { this.vistosRecentes = vistosRecentes; }
     public boolean isAutoExclusaoConta() { return autoExclusaoConta; }

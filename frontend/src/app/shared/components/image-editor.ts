@@ -659,5 +659,7 @@ export const RECORTES = {
     /** Foto de perfil: quadrada, mostrada em círculo. */
     fotoPerfil: { largura: 512, altura: 512, tipo: 'image/jpeg', qualidade: 0.88, circulo: true },
     /** Capa do perfil público do anunciante: faixa fina 8:1, exibida nessa mesma proporção na página do perfil. */
-    capaPerfil: { largura: 1600, altura: 200, tipo: 'image/jpeg', qualidade: 0.85 }
+    capaPerfil: { largura: 1600, altura: 200, tipo: 'image/jpeg', qualidade: 0.85 },
+    /** Fundo da faixa de topo (home e /anunciar): 8:3, coberto com "cover" (as bordas podem ser cortadas). */
+    topo: { largura: 1920, altura: 720, tipo: 'image/jpeg', qualidade: 0.85 }
 } satisfies Record<string, RecorteImagem>;

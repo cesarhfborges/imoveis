@@ -11,12 +11,13 @@ import { ConfigService } from '@/app/core/services/config.service';
  * Cartão horizontal de resultado de busca: foto à esquerda com selos,
  * endereço/título, preço e valor do m², características em "pílulas",
  * resumo, anunciante e ações (favoritar e contatar). Empilha no celular.
+ * Com [grade]="true" fica sempre vertical (foto em cima), para os cartões lado a lado da busca.
  */
 @Component({
     selector: 'app-imovel-card',
     imports: [RouterLink, ImovelFoto, PrecoPipe, ValorM2Pipe, TempoAtrasPipe, AnuncianteFoto],
     template: `
-        <article class="imovel-card group">
+        <article class="imovel-card group" [class.imovel-card--grade]="grade()">
             <a [routerLink]="link()" [target]="alvo()" [attr.rel]="alvo() ? 'noopener' : null" class="imovel-card__foto" [attr.aria-label]="'Ver ' + endereco() + (alvo() ? ' (abre em nova janela)' : '')">
                 <app-imovel-foto class="w-full h-full" [src]="imovel().fotoCapa" [tipo]="imovel().tipo" [semente]="imovel().id" [alt]="imovel().titulo" />
                 @if (imovel().lancamento) {
@@ -90,6 +91,8 @@ export class ImovelCard {
     private auth = inject(AuthService);
     imovel = input.required<ImovelResumo>();
     favorito = input(false);
+    /** Cartão vertical (foto em cima), para a busca no layout "lado a lado". */
+    grade = input(false);
     favoritar = output<ImovelResumo>();
     contatar = output<ImovelResumo>();
 

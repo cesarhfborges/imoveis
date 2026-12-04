@@ -1,5 +1,5 @@
 import { HttpParams, HttpRequest } from '@angular/common/http';
-import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, pendenciasPerfilPublico, tipoLabel } from '@/app/core/models/models';
+import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, pendenciasPerfilPublico, tipoLabel } from '@/app/core/models/models';
 import { DocumentosDemo } from './demo-documentos';
 import { documentoValido } from '@/app/core/pipes/documentos';
 
@@ -50,6 +50,82 @@ function diaIso(d: Date): string {
 
 function periodoValido(dias: number): PeriodoPainel {
     return dias === 7 || dias === 90 ? dias : 30;
+}
+
+const media = (v: number[]) => v.reduce((t, x) => t + x, 0) / v.length;
+const arred = (n: number) => Math.round(n * 100) / 100;
+function mediana(v: number[]): number {
+    const o = [...v].sort((a, b) => a - b);
+    const m = Math.floor(o.length / 2);
+    return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+}
+
+/** Espelha PainelService.prefixoEndereco: início do endereço até o primeiro trecho com número. */
+function prefixoEndereco(endereco: string | null): string {
+    const partes = (endereco ?? '').trim().toUpperCase().split(/[\s,]+/).filter(Boolean);
+    const i = partes.findIndex((p) => /\d/.test(p));
+    return i >= 0 ? partes.slice(0, i + 1).join(' ') : partes.length >= 2 ? partes.slice(0, 2).join(' ') : '';
+}
+
+/** Espelha PainelRepository.parecidos: "distância" entre dois anúncios (menor = mais parecido). */
+function parecido(ref: DemoImovel, i: DemoImovel): { distancia: number; item: ImovelParecido } {
+    const rad = (g: number) => (g * Math.PI) / 180;
+    const km =
+        ref.latitude != null && ref.longitude != null && i.latitude != null && i.longitude != null
+            ? 6371 * 2 * Math.asin(Math.sqrt(Math.sin(rad(i.latitude - ref.latitude) / 2) ** 2 + Math.cos(rad(ref.latitude)) * Math.cos(rad(i.latitude)) * Math.sin(rad(i.longitude - ref.longitude) / 2) ** 2))
+            : null;
+    const prefixo = prefixoEndereco(ref.endereco);
+    const mesmaRua = prefixo !== '' && (i.endereco ?? '').toUpperCase().startsWith(prefixo);
+    const proporcao = (a: number | null, b: number | null, peso: number, teto: number, semValor: number) => ((a ?? 0) > 0 ? ((b ?? 0) > 0 ? Math.min(Math.abs(Math.log(b! / a!)) * peso, teto) : semValor) : 0);
+    const diferenca = (a: number | null, b: number | null, peso: number, teto: number, semValor: number) => (a != null ? (b != null ? Math.min(Math.abs(b - a) * peso, teto) : semValor) : 0);
+    const distancia =
+        (km != null ? Math.min(km, 3) : i.bairro.toLowerCase() === ref.bairro.toLowerCase() ? 0 : 1.5) +
+        (mesmaRua ? 0 : 1) +
+        ((ref.areaUtil ?? 0) > 0 ? proporcao(ref.areaUtil, i.areaUtil, 3, 3, 1) : 1) +
+        proporcao(ref.areaTotal, i.areaTotal, 2, 2, 1) +
+        diferenca(ref.quartos, i.quartos, 0.7, 2, 0.7) +
+        diferenca(ref.suites, i.suites, 0.3, 1, 0) +
+        diferenca(ref.vagas, i.vagas, 0.4, 1.2, 0);
+    return {
+        distancia,
+        item: {
+            id: i.id,
+            codigo: 'IM-' + String(i.id).padStart(6, '0'),
+            titulo: i.titulo,
+            bairro: i.bairro,
+            endereco: i.endereco,
+            preco: i.preco,
+            areaUtil: i.areaUtil,
+            areaTotal: i.areaTotal,
+            quartos: i.quartos,
+            suites: i.suites,
+            vagas: i.vagas,
+            precoM2: (i.areaUtil ?? 0) > 0 ? arred(i.preco / i.areaUtil!) : null,
+            distanciaKm: km != null ? Math.round(km * 10) / 10 : null,
+            mesmaRua,
+            semelhanca: Math.round(Math.max(0, 100 - (distancia * 100) / 13.2))
+        }
+    };
+}
+
+/** Espelha QualidadeAnuncio do backend: checklist e nota (0 a 100). */
+function qualidadeAnuncio(i: DemoImovel): { nota: number; itens: ItemQualidade[] } {
+    const texto = (s: string | null) => (s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const fotos = i.fotos?.length ?? 0;
+    const titulo = texto(i.titulo).length;
+    const descricao = texto(i.descricao).length;
+    const caract = i.caracteristicas?.length ?? 0;
+    const falta = [!i.endereco?.trim() && 'o endereço', !i.numero?.trim() && 'o número', !i.cep?.trim() && 'o CEP'].filter((x): x is string => !!x);
+    const itens: ItemQualidade[] = [
+        { chave: 'fotos', rotulo: 'Pelo menos 8 fotos', ok: fotos >= 8, detalhe: fotos === 0 ? 'O anúncio não tem fotos.' : fotos >= 8 ? `${fotos} fotos.` : `Tem ${fotos} ${fotos === 1 ? 'foto' : 'fotos'}; mostre todos os ambientes, a fachada e as áreas comuns.` },
+        { chave: 'titulo', rotulo: 'Título descritivo', ok: titulo >= 25, detalhe: titulo >= 25 ? `Título com ${titulo} caracteres.` : `Título curto (${titulo} caracteres); diga o tipo, o diferencial e a região.` },
+        { chave: 'descricao', rotulo: 'Descrição completa', ok: descricao >= 300, detalhe: descricao === 0 ? 'Sem descrição.' : descricao >= 300 ? `Descrição com ${descricao} caracteres.` : `Descrição com ${descricao} caracteres; o ideal é 300 ou mais.` },
+        { chave: 'caracteristicas', rotulo: 'Características marcadas', ok: caract >= 5, detalhe: `${caract} ${caract === 1 ? 'característica' : 'características'}${caract >= 5 ? '.' : '; marque pelo menos 5 (piscina, portaria, varanda…).'}` },
+        { chave: 'area', rotulo: 'Área útil informada', ok: (i.areaUtil ?? 0) > 0, detalhe: (i.areaUtil ?? 0) > 0 ? `${i.areaUtil} m².` : 'Sem área útil: o anúncio fica sem valor do m² e fora do filtro por área.' },
+        { chave: 'endereco', rotulo: 'Endereço completo', ok: !falta.length, detalhe: !falta.length ? 'Endereço, número e CEP preenchidos.' : `Falta ${falta.length === 1 ? falta[0] : falta.slice(0, -1).join(', ') + ' e ' + falta[falta.length - 1]}.` },
+        { chave: 'mapa', rotulo: 'Localização no mapa', ok: i.latitude != null && i.longitude != null, detalhe: i.latitude != null && i.longitude != null ? 'Aparece no mapa da busca.' : 'Sem ponto no mapa: o anúncio não aparece em "Ver no mapa".' }
+    ];
+    return { nota: Math.round((itens.filter((x) => x.ok).length * 100) / itens.length), itens };
 }
 
 /** Série dos últimos `dias` (terminando hoje, ou `deslocamento` dias antes), um ponto por dia. */
@@ -1008,6 +1084,9 @@ export class DemoBackend {
         const outros = this.db.imoveis.filter((i) => i.anuncianteId === imovel.anuncianteId && i.id !== imovel.id && i.status === 'ATIVO');
         const media = (f: (i: DemoImovel) => (dia: string) => number) => outros.reduce((t, i) => t + soma(serieDias(dias, f(i))), 0) / outros.length;
         const criado = new Date(imovel.criadoEm);
+        const inicioPeriodo = new Date(new Date().setHours(0, 0, 0, 0) - (dias - 1) * 86400000).toISOString();
+        const contatosPeriodo = this.db.contatos.filter((c) => c.imovelId === imovel.id && c.criadoEm >= inicioPeriodo);
+        const agendamentos = (this.db.visitas ?? []).filter((v) => v.imovelId === imovel.id && v.criadoEm >= inicioPeriodo);
         return {
             periodo: dias,
             anuncio: { id: imovel.id, codigo: 'IM-' + String(imovel.id).padStart(6, '0'), titulo: imovel.titulo, status: imovel.status, preco: imovel.preco, criadoEm: imovel.criadoEm, diasNoAr: Math.max(0, Math.floor((Date.now() - criado.getTime()) / 86400000)), visualizacoesTotal: imovel.visualizacoes, favoritosAtuais: this.db.favoritos.filter((f) => f.imovelId === imovel.id).length },
@@ -1023,7 +1102,53 @@ export class DemoBackend {
             visitasPorDia,
             contatosPorDia,
             favoritosPorDia,
-            precos: (this.db.precos ?? []).filter((x) => x.imovelId === imovel.id).sort((a, b) => b.em.localeCompare(a.em)).map((x) => ({ em: x.em, anterior: x.anterior, novo: x.novo }))
+            precos: (this.db.precos ?? []).filter((x) => x.imovelId === imovel.id).sort((a, b) => b.em.localeCompare(a.em)).map((x) => ({ em: x.em, anterior: x.anterior, novo: x.novo })),
+            funil: {
+                visitas: soma(visitasPorDia),
+                favoritos: soma(favoritosPorDia),
+                contatos: soma(contatosPorDia),
+                agendamentos: agendamentos.length,
+                agendamentosConfirmados: agendamentos.filter((v) => v.status === 'CONFIRMADA').length,
+                etapas: Object.fromEntries(ETAPAS_CONTATO.map((e) => [e.value, contatosPeriodo.filter((c) => (c.etapa ?? (c.lido ? 'EM_ATENDIMENTO' : 'NOVO')) === e.value).length])) as Record<EtapaContato, number>
+            },
+            mercado: this.mercado(imovel, (i) => soma(serieDias(dias, visitasDe(i)))),
+            qualidade: qualidadeAnuncio(imovel),
+            clientesLogados: (this.db.vistos ?? []).filter((v) => v.imovelId === imovel.id && v.em >= inicioPeriodo).length
+        };
+    }
+
+    /** Espelha PainelService.mercado: parecidos no bairro (ou na cidade, se o bairro tiver menos de 3) e os mais parecidos. */
+    private mercado(imovel: DemoImovel, visitasNoPeriodo: (i: DemoImovel) => number): MercadoAnuncio | null {
+        const mesmaCidade = this.db.imoveis.filter((i) => i.status === 'ATIVO' && i.id !== imovel.id && i.tipo === imovel.tipo && i.finalidade === imovel.finalidade && i.uf === imovel.uf && i.cidade.toLowerCase() === imovel.cidade.toLowerCase());
+        const noBairro = mesmaCidade.filter((i) => i.bairro.toLowerCase() === imovel.bairro.toLowerCase());
+        const porBairro = noBairro.length >= 3;
+        const base = porBairro ? noBairro : mesmaCidade;
+        if (!base.length) return null;
+        const precos = base.map((i) => i.preco);
+        const m2 = base.filter((i) => (i.areaUtil ?? 0) > 0).map((i) => i.preco / i.areaUtil!);
+        const area = imovel.areaUtil && imovel.areaUtil > 0 ? imovel.areaUtil : null;
+        const parecidos = mesmaCidade
+            .map((i) => parecido(imovel, i))
+            .sort((a, b) => a.distancia - b.distancia || b.item.id - a.item.id)
+            .slice(0, 8)
+            .map((p) => p.item);
+        const m2Parecidos = parecidos.filter((p) => p.precoM2 != null).map((p) => p.precoM2!);
+        const m2Medio = m2Parecidos.length ? arred(media(m2Parecidos)) : null;
+        return {
+            escopo: porBairro ? 'BAIRRO' : 'CIDADE',
+            regiao: porBairro ? `${imovel.bairro}, ${imovel.cidade}` : `${imovel.cidade}/${imovel.uf}`,
+            anuncios: base.length,
+            precoMediano: arred(mediana(precos)),
+            precoMinimo: Math.min(...precos),
+            precoMaximo: Math.max(...precos),
+            precoM2Mediano: m2.length ? arred(mediana(m2)) : null,
+            precoM2: area ? arred(imovel.preco / area) : null,
+            maisBaratos: base.filter((i) => i.preco < imovel.preco).length,
+            mediaVisitas: base.reduce((t, i) => t + visitasNoPeriodo(i), 0) / base.length,
+            parecidos,
+            precoMedioParecidos: parecidos.length ? arred(media(parecidos.map((p) => p.preco))) : null,
+            precoM2MedioParecidos: m2Medio,
+            valorEstimado: area && m2Medio != null ? Math.round(area * m2Medio) : null
         };
     }
 
@@ -1289,7 +1414,9 @@ export class DemoBackend {
         if (url === '/app/admin/configuracao') {
             if (m === 'PUT') {
                 if (!b.nomeApp) throw new DemoError(400, 'Informe o nome do app');
-                this.db.config = { ...this.db.config, ...b };
+                // como no backend: topos nulo = mantém o que está salvo
+                const { topos, ...resto } = b;
+                this.db.config = { ...this.db.config, ...resto, ...(topos != null ? { topos } : {}) };
                 this.salvarDb();
             }
             return this.db.config;

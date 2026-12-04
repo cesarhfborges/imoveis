@@ -3,7 +3,7 @@ import { DocumentosLista } from '@/app/admin/components/documentos-lista';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { asapScheduler, map, observeOn } from 'rxjs';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormGroup, FormsModule, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
@@ -15,8 +15,10 @@ import { TagModule } from 'primeng/tag';
 import { MessageModule } from 'primeng/message';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { TooltipModule } from 'primeng/tooltip';
+import { SelectButtonModule } from 'primeng/selectbutton';
+import { SliderModule } from 'primeng/slider';
 import { MessageService } from 'primeng/api';
-import { Configuracao, EXIBICOES_TELEFONE, ExibicaoTelefone } from '@/app/core/models/models';
+import { AlturaTopo, Configuracao, EXIBICOES_TELEFONE, ExibicaoTelefone, FundoTopo, ICONES_SELO, LAYOUTS_BUSCA, LayoutBusca, PaginaTopo, SeloTopo, TOPOS_PADRAO, TopoPagina, topoDaPagina } from '@/app/core/models/models';
 import { ConfigService } from '@/app/core/services/config.service';
 import { ThemeChoice, ThemeService, PresetName } from '@/app/core/services/theme.service';
 import { mensagemErro } from '@/app/core/services/api.service';
@@ -27,12 +29,19 @@ import { RECORTES } from '@/app/shared/components/image-editor';
 import { ThemePicker } from '@/app/shared/components/theme-picker';
 import { AppLogo } from '@/app/shared/components/app-logo';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
+import { TopoFaixa } from '@/app/shared/components/topo-faixa';
+import { CampoCor } from '@/app/shared/components/campo-cor';
 
-/** Configuração global do site: identidade (nome, logos, favicon), SEO, contato, tema e regras. */
+/** Configuração global do site: identidade (nome, logos, favicon), SEO, contato, tema, topos das páginas e regras. */
 @Component({
     selector: 'app-configuracoes-page',
     imports: [
         ReactiveFormsModule,
+        FormsModule,
+        SelectButtonModule,
+        SliderModule,
+        TopoFaixa,
+        CampoCor,
         InputTextModule,
         TextareaModule,
         ButtonModule,
@@ -63,6 +72,7 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
                     <p-tab value="seo">SEO</p-tab>
                     <p-tab value="contato">Contato</p-tab>
                     <p-tab value="tema">Tema</p-tab>
+                    <p-tab value="topos">Páginas</p-tab>
                     <p-tab value="regras">Regras</p-tab>
                     <p-tab value="documentos">Documentos</p-tab>
                 </p-tablist>
@@ -523,6 +533,230 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
                             </aside>
                         </div>
                     </p-tabpanel>
+                    <p-tabpanel value="topos">
+                        <div class="flex flex-wrap items-center justify-between gap-3 p-3 mb-6 rounded-border bg-surface-50 dark:bg-surface-800">
+                            <div class="flex flex-wrap items-center gap-3 min-w-0">
+                                <span id="tp-pagina" class="text-sm text-muted-color">Página:</span>
+                                <p-selectbutton [options]="paginasTopo" optionLabel="label" optionValue="value" [allowEmpty]="false" [ngModel]="paginaTopo()" (ngModelChange)="paginaTopo.set($event)" [ngModelOptions]="{ standalone: true }" ariaLabelledBy="tp-pagina" />
+                                @if (toposAlterados()) {
+                                    <p-tag value="Não salvo" severity="warn" [rounded]="true" />
+                                }
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a [href]="paginaAtualTopo().rota" target="_blank" rel="noopener" class="p-button p-button-text p-button-sm gap-2"><i class="pi pi-external-link" aria-hidden="true"></i> Ver página<span class="sr-only"> (abre em nova janela)</span></a>
+                                <p-button label="Restaurar padrão" icon="pi pi-replay" size="small" [text]="true" severity="secondary" (onClick)="restaurarTopo(paginaTopo())" />
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-8 lg:grid-cols-5" formGroupName="topos">
+                            @for (pg of paginasTopo; track pg.value) {
+                                @if (pg.value === paginaTopo()) {
+                                    <div class="lg:col-span-3 flex flex-col gap-6" [formGroupName]="pg.value">
+                                        <!-- Fundo -->
+                                        <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="tp-fundo">
+                                            <div>
+                                                <h3 id="tp-fundo" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-image text-primary" aria-hidden="true"></i> Fundo</h3>
+                                                <p class="text-sm text-muted-color mt-1 mb-0">{{ pg.descricao }}</p>
+                                            </div>
+                                            <div role="radiogroup" aria-labelledby="tp-fundo" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                @for (f of fundosTopo; track f.value) {
+                                                    <label
+                                                        [for]="'tp-fundo-' + f.value"
+                                                        class="flex flex-col items-center gap-2 p-3 rounded-border border cursor-pointer text-center transition-colors hover:border-primary"
+                                                        [class]="topoEditado().fundo === f.value ? 'border-primary bg-primary-50 dark:bg-primary-950/40' : 'border-surface'"
+                                                    >
+                                                        <i class="pi {{ f.icone }} text-primary text-xl" aria-hidden="true"></i>
+                                                        <span class="flex items-center gap-2 text-sm font-medium">
+                                                            <p-radiobutton formControlName="fundo" [name]="'tp-fundo-' + pg.value" [value]="f.value" [inputId]="'tp-fundo-' + f.value" />
+                                                            {{ f.label }}
+                                                        </span>
+                                                    </label>
+                                                }
+                                            </div>
+
+                                            @switch (topoEditado().fundo) {
+                                                @case ('PADRAO') {
+                                                    <p class="text-sm text-muted-color m-0">Degradê com a cor primária do tema (aba Tema): muda junto quando o tema muda.</p>
+                                                }
+                                                @case ('COR') {
+                                                    <div class="flex flex-col gap-2">
+                                                        <label for="tp-cor1" class="font-medium">Cor do fundo</label>
+                                                        <app-campo-cor inputId="tp-cor1" rotulo="Cor do fundo" formControlName="cor1" />
+                                                    </div>
+                                                }
+                                                @case ('GRADIENTE') {
+                                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                                        <div class="flex flex-col gap-2">
+                                                            <label for="tp-cor1" class="font-medium">Cor inicial</label>
+                                                            <app-campo-cor inputId="tp-cor1" rotulo="Cor inicial do degradê" formControlName="cor1" />
+                                                        </div>
+                                                        <div class="flex flex-col gap-2">
+                                                            <label for="tp-cor2" class="font-medium">Cor final</label>
+                                                            <app-campo-cor inputId="tp-cor2" rotulo="Cor final do degradê" formControlName="cor2" />
+                                                        </div>
+                                                        <div class="flex flex-col gap-2">
+                                                            <label for="tp-angulo" class="font-medium">Direção</label>
+                                                            <p-select inputId="tp-angulo" formControlName="angulo" [options]="direcoesTopo" optionLabel="label" optionValue="value" />
+                                                        </div>
+                                                    </div>
+                                                }
+                                                @case ('IMAGEM') {
+                                                    <app-image-upload
+                                                        rotulo="Imagem de fundo"
+                                                        [recorte]="recortes.topo"
+                                                        formato="largo"
+                                                        dica="Você enquadra a imagem antes de enviar · salva em 1920×720 px (JPEG). Prefira fotos sem texto."
+                                                        [url]="topoEditado().imagemUrl"
+                                                        (urlChange)="grupoTopo(pg.value).controls.imagemUrl.setValue($event); grupoTopo(pg.value).markAsDirty()"
+                                                    />
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                        <div class="flex flex-col gap-2">
+                                                            <span id="tp-posicao" class="font-medium">Parte sempre visível</span>
+                                                            <p-selectbutton formControlName="imagemPosicao" [options]="posicoesImagem" optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabelledBy="tp-posicao" />
+                                                            <small class="text-muted-color">Em telas estreitas a imagem é cortada; esta parte não sai do quadro.</small>
+                                                        </div>
+                                                        <div class="flex flex-col gap-2">
+                                                            <label for="tp-sobre-cor" class="font-medium">Cor da camada sobre a imagem</label>
+                                                            <app-campo-cor inputId="tp-sobre-cor" rotulo="Cor da camada sobre a imagem" formControlName="corSobreposicao" />
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex flex-col gap-3">
+                                                        <div class="flex items-center justify-between">
+                                                            <span id="tp-sobre" class="font-medium">Intensidade da camada</span>
+                                                            <span class="text-sm text-muted-color">{{ topoEditado().sobreposicao ?? 0 }}%</span>
+                                                        </div>
+                                                        <p-slider formControlName="sobreposicao" [min]="0" [max]="90" [step]="5" ariaLabelledBy="tp-sobre" />
+                                                        <small class="text-muted-color">Escurece (ou clareia) a foto para o texto continuar legível. Entre 40% e 60% costuma funcionar bem.</small>
+                                                    </div>
+                                                }
+                                            }
+
+                                            <div class="flex items-start justify-between gap-4 pt-3 border-t border-surface">
+                                                <div class="flex flex-col gap-1 min-w-0">
+                                                    <label for="tp-decoracao" class="font-medium cursor-pointer">Decoração</label>
+                                                    <small id="tp-decoracao-dica" class="text-muted-color">Malha de planta baixa, brilhos e silhueta de prédios por cima do fundo.</small>
+                                                </div>
+                                                <p-toggleswitch formControlName="decoracao" inputId="tp-decoracao" ariaLabelledBy="tp-decoracao-dica" class="shrink-0" />
+                                            </div>
+                                        </section>
+
+                                        <!-- Aparência do texto -->
+                                        <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="tp-aparencia">
+                                            <h3 id="tp-aparencia" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-palette text-primary" aria-hidden="true"></i> Aparência</h3>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div class="flex flex-col gap-2">
+                                                    <span id="tp-cor-texto" class="font-medium">Cor do texto</span>
+                                                    <p-selectbutton formControlName="textoEscuro" [options]="coresTexto" optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabelledBy="tp-cor-texto" />
+                                                    <small class="text-muted-color">Texto escuro para fundos claros; claro para fundos escuros ou fotos com camada escura.</small>
+                                                </div>
+                                                <div class="flex flex-col gap-2">
+                                                    <span id="tp-altura" class="font-medium">Altura</span>
+                                                    <p-selectbutton formControlName="altura" [options]="alturasTopo" optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabelledBy="tp-altura" />
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-col gap-2">
+                                                <div class="flex items-center gap-3">
+                                                    <p-toggleswitch inputId="tp-destaque-proprio" [ngModel]="!!topoEditado().corDestaque" (ngModelChange)="corDestaquePropria(pg.value, $event)" [ngModelOptions]="{ standalone: true }" />
+                                                    <label for="tp-destaque-proprio" class="font-medium cursor-pointer">Cor própria para o destaque do título</label>
+                                                </div>
+                                                @if (topoEditado().corDestaque) {
+                                                    <label for="tp-cor-destaque" class="sr-only">Cor do destaque</label>
+                                                    <app-campo-cor inputId="tp-cor-destaque" rotulo="Cor do destaque do título" formControlName="corDestaque" />
+                                                } @else {
+                                                    <small class="text-muted-color">Sem cor própria, o destaque usa um degradê da cor primária do tema.</small>
+                                                }
+                                            </div>
+                                        </section>
+
+                                        <!-- Textos -->
+                                        <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="tp-textos">
+                                            <h3 id="tp-textos" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-align-left text-primary" aria-hidden="true"></i> Textos</h3>
+                                            <div class="flex flex-col gap-2">
+                                                <label for="tp-chapeu" class="font-medium">Chamada acima do título</label>
+                                                <input pInputText id="tp-chapeu" formControlName="chapeu" maxlength="80" aria-describedby="tp-chapeu-dica" />
+                                                <small id="tp-chapeu-dica" class="text-muted-color">Etiqueta pequena acima do título. Vazia, não aparece.</small>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div class="flex flex-col gap-2">
+                                                    <label for="tp-titulo" class="font-medium">Título</label>
+                                                    <input pInputText id="tp-titulo" formControlName="titulo" maxlength="120" aria-describedby="tp-titulo-dica" />
+                                                    <small id="tp-titulo-dica" class="text-muted-color">{{ pg.value === 'home' ? 'Vazio, usa o slogan do site (aba Identidade), destacando o fim da frase.' : 'Início do título, em branco ou na cor do texto.' }}</small>
+                                                </div>
+                                                <div class="flex flex-col gap-2">
+                                                    <label for="tp-destaque" class="font-medium">Destaque do título</label>
+                                                    <input pInputText id="tp-destaque" formControlName="destaque" maxlength="60" aria-describedby="tp-destaque-dica" />
+                                                    <small id="tp-destaque-dica" class="text-muted-color">Fim do título, com a cor de destaque e um traço embaixo.</small>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-col gap-2">
+                                                <label for="tp-sub" class="font-medium">Texto abaixo do título</label>
+                                                <textarea pTextarea id="tp-sub" formControlName="subtitulo" rows="3" maxlength="300" [autoResize]="true" aria-describedby="tp-sub-dica"></textarea>
+                                                <small id="tp-sub-dica" class="text-muted-color">{{ (topoEditado().subtitulo ?? '').length }}/300 · vazio, não aparece.</small>
+                                            </div>
+                                        </section>
+
+                                        <!-- Selos -->
+                                        <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="tp-selos">
+                                            <div class="flex items-start justify-between gap-4">
+                                                <div>
+                                                    <h3 id="tp-selos" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-th-large text-primary" aria-hidden="true"></i> Selos</h3>
+                                                    <p class="text-sm text-muted-color mt-1 mb-0">Itens com ícone abaixo do texto, até 4.</p>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <label for="tp-mostrar-selos" class="text-sm">Mostrar</label>
+                                                    <p-toggleswitch formControlName="mostrarSelos" inputId="tp-mostrar-selos" />
+                                                </div>
+                                            </div>
+                                            @if (topoEditado().mostrarSelos) {
+                                                <ol class="list-none m-0 p-0 flex flex-col gap-3" formArrayName="selos">
+                                                    @for (selo of selosTopo(pg.value).controls; track selo; let i = $index) {
+                                                        <li class="flex flex-wrap sm:flex-nowrap items-start gap-2" [formGroupName]="i">
+                                                            <p-select formControlName="icone" [options]="iconesSelo" optionLabel="label" optionValue="value" [ariaLabel]="'Ícone do selo ' + (i + 1)" styleClass="w-44 shrink-0">
+                                                                <ng-template #selectedItem let-o>
+                                                                    <span class="flex items-center gap-2"><i class="pi {{ o.value }}" aria-hidden="true"></i> {{ o.label }}</span>
+                                                                </ng-template>
+                                                                <ng-template #item let-o>
+                                                                    <span class="flex items-center gap-2"><i class="pi {{ o.value }}" aria-hidden="true"></i> {{ o.label }}</span>
+                                                                </ng-template>
+                                                            </p-select>
+                                                            <input pInputText formControlName="texto" maxlength="60" class="flex-1 min-w-0" [attr.aria-label]="'Texto do selo ' + (i + 1)" [attr.aria-invalid]="selo.controls.texto.invalid && selo.controls.texto.touched" />
+                                                            <p-button icon="pi pi-trash" severity="danger" [text]="true" [ariaLabel]="'Remover selo ' + (i + 1)" (onClick)="removerSelo(pg.value, i)" />
+                                                        </li>
+                                                    }
+                                                </ol>
+                                                @if (selosTopo(pg.value).length < 4) {
+                                                    <p-button label="Adicionar selo" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="adicionarSelo(pg.value)" styleClass="self-start" />
+                                                }
+                                            }
+                                        </section>
+                                    </div>
+                                }
+                            }
+
+                            <!-- Prévia -->
+                            <aside class="lg:col-span-2" aria-labelledby="tp-previa">
+                                <div class="lg:sticky lg:top-24 flex flex-col gap-3">
+                                    <div class="flex items-center justify-between">
+                                        <h3 id="tp-previa" class="text-base font-semibold m-0">Prévia · {{ paginaAtualTopo().label }}</h3>
+                                        <span class="text-xs text-muted-color">Vale para todos ao salvar</span>
+                                    </div>
+                                    <!-- a faixa real em escala reduzida; fora da árvore de acessibilidade (o título dela é um h1) -->
+                                    <div class="rounded-border border border-surface overflow-hidden shadow-sm" aria-hidden="true" inert>
+                                        <div class="topo-previa">
+                                            <div appTopoFaixa [topo]="topoEditado()" [grade]="paginaTopo() === 'home' ? 'hero__conteudo' : 'anunciar-topo__grade'" tituloId="tp-previa-titulo" [iconeChapeu]="paginaTopo() === 'home' ? 'pi-sparkles' : 'pi-verified'" [tituloPadrao]="paginaTopo() === 'home' ? tituloSlogan() : null">
+                                                @if (paginaTopo() === 'home') {
+                                                    <div class="hero__busca"><div class="h-24 flex items-center justify-center text-muted-color"><i class="pi pi-search mr-2"></i> Busca</div></div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    @if (avisoContraste(); as aviso) {
+                                        <p-message severity="warn" size="small" icon="pi pi-exclamation-triangle">{{ aviso }}</p-message>
+                                    }
+                                </div>
+                            </aside>
+                        </div>
+                    </p-tabpanel>
                     <p-tabpanel value="regras">
                         <div class="grid grid-cols-1 gap-8 lg:grid-cols-5">
                             <div class="lg:col-span-3 flex flex-col gap-6">
@@ -576,6 +810,29 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
                                                 <p-radiobutton formControlName="telefoneAnunciante" name="telefoneAnunciante" [value]="o.value" [inputId]="'cf-tel-' + o.value" class="mt-0.5" />
                                                 <span class="flex flex-col gap-1 min-w-0">
                                                     <span class="font-medium">{{ o.label }}</span>
+                                                    <span class="text-sm text-muted-color">{{ o.dica }}</span>
+                                                </span>
+                                            </label>
+                                        }
+                                    </div>
+                                </section>
+
+                                <!-- Layout padrão dos resultados da busca -->
+                                <section class="flex flex-col gap-4 p-4 rounded-border border border-surface" aria-labelledby="rg-layout">
+                                    <div>
+                                        <h3 id="rg-layout" class="text-base font-semibold m-0 flex items-center gap-2"><i class="pi pi-th-large text-primary" aria-hidden="true"></i> Resultados da busca</h3>
+                                        <p class="text-sm text-muted-color mt-1 mb-0">Como os imóveis aparecem em /venda, /aluguel, /imovel-novo e /temporada. O visitante pode trocar pelo seletor da própria busca, e a escolha dele fica guardada no navegador.</p>
+                                    </div>
+                                    <div role="radiogroup" aria-labelledby="rg-layout" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        @for (o of layoutsBusca; track o.value) {
+                                            <label
+                                                [for]="'cf-layout-' + o.value"
+                                                class="flex items-start gap-3 p-3 rounded-border border cursor-pointer transition-colors hover:border-primary"
+                                                [class]="seo().layoutBusca === o.value ? 'border-primary bg-primary-50 dark:bg-primary-950/40' : 'border-surface'"
+                                            >
+                                                <p-radiobutton formControlName="layoutBusca" name="layoutBusca" [value]="o.value" [inputId]="'cf-layout-' + o.value" class="mt-0.5" />
+                                                <span class="flex flex-col gap-1 min-w-0">
+                                                    <span class="font-medium flex items-center gap-2"><i [class]="o.icone + ' text-primary'" aria-hidden="true"></i> {{ o.label }}</span>
                                                     <span class="text-sm text-muted-color">{{ o.dica }}</span>
                                                 </span>
                                             </label>
@@ -686,6 +943,8 @@ export class ConfiguracoesPage {
         sitemapSeo: [true],
         etapasContatos: [true],
         agendamentoVisita: [true],
+        layoutBusca: this.fb.control<LayoutBusca>('LISTA'),
+        topos: this.fb.group({ home: this.grupoTopoNovo(TOPOS_PADRAO.home), anunciar: this.grupoTopoNovo(TOPOS_PADRAO.anunciar) }),
         autoExclusaoConta: [true],
         diasEsperaExclusao: [7]
     });
@@ -694,6 +953,144 @@ export class ConfiguracoesPage {
     readonly diasEspera = [1, 2, 3, 5, 7, 10, 15, 30, 60, 90].map((d) => ({ value: d, label: d === 1 ? '1 dia' : `${d} dias` }));
 
     readonly exibicoesTelefone = EXIBICOES_TELEFONE;
+    readonly layoutsBusca = LAYOUTS_BUSCA;
+
+    // --- Páginas ---
+    readonly paginasTopo: { value: PaginaTopo; label: string; rota: string; descricao: string }[] = [
+        { value: 'home', label: 'Página inicial', rota: '/', descricao: 'Faixa do topo da página inicial, com a busca ao lado.' },
+        { value: 'anunciar', label: 'Anunciar', rota: '/anunciar', descricao: 'Faixa do topo de /anunciar; o formulário de cadastro sobe sobre a parte de baixo dela.' }
+    ];
+    readonly fundosTopo: { value: FundoTopo; label: string; icone: string }[] = [
+        { value: 'PADRAO', label: 'Padrão', icone: 'pi-palette' },
+        { value: 'COR', label: 'Cor', icone: 'pi-circle-fill' },
+        { value: 'GRADIENTE', label: 'Degradê', icone: 'pi-sliders-h' },
+        { value: 'IMAGEM', label: 'Imagem', icone: 'pi-image' }
+    ];
+    readonly direcoesTopo = [
+        { value: 90, label: 'Da esquerda para a direita' },
+        { value: 270, label: 'Da direita para a esquerda' },
+        { value: 180, label: 'De cima para baixo' },
+        { value: 0, label: 'De baixo para cima' },
+        { value: 135, label: 'Diagonal (↘)' },
+        { value: 45, label: 'Diagonal (↗)' },
+        { value: 225, label: 'Diagonal (↙)' },
+        { value: 315, label: 'Diagonal (↖)' }
+    ];
+    readonly posicoesImagem = [
+        { value: 'top', label: 'Topo' },
+        { value: 'center', label: 'Centro' },
+        { value: 'bottom', label: 'Base' }
+    ];
+    readonly coresTexto = [
+        { value: false, label: 'Claro' },
+        { value: true, label: 'Escuro' }
+    ];
+    readonly alturasTopo: { value: AlturaTopo; label: string }[] = [
+        { value: 'COMPACTA', label: 'Compacta' },
+        { value: 'NORMAL', label: 'Normal' },
+        { value: 'AMPLA', label: 'Ampla' }
+    ];
+    readonly iconesSelo = ICONES_SELO;
+    paginaTopo = signal<PaginaTopo>('home');
+    paginaAtualTopo = computed(() => this.paginasTopo.find((p) => p.value === this.paginaTopo())!);
+    /** Faixa em edição, com os valores do formulário (atualiza a prévia a cada mudança). */
+    topoEditado = computed<TopoPagina>(() => {
+        const t = this.seo().topos[this.paginaTopo()] as TopoPagina;
+        return { ...t, selos: t.selos.filter((x) => x.texto.trim()) };
+    });
+    toposAlterados = computed(() => {
+        this.seo();
+        return this.form.controls.topos.dirty;
+    });
+    /** Título da home quando o administrador não define um (mesma regra da página inicial). */
+    tituloSlogan = computed(() => {
+        const palavras = (this.seo().slogan || 'Encontre o imóvel ideal').trim().split(/\s+/);
+        const n = palavras.length >= 4 ? 2 : palavras.length > 1 ? 1 : 0;
+        return { inicio: palavras.slice(0, palavras.length - n).join(' '), destaque: palavras.slice(palavras.length - n).join(' ') };
+    });
+    /** Alerta de legibilidade quando a cor do texto combina mal com o fundo escolhido. */
+    avisoContraste = computed(() => {
+        const t = this.topoEditado();
+        if (t.fundo === 'IMAGEM') {
+            if (!t.imagemUrl) return 'Escolha uma imagem; sem ela, a faixa usa o fundo padrão.';
+            const escura = luminancia(t.corSobreposicao ?? '#000000') < 0.4;
+            if ((t.sobreposicao ?? 0) < 30) return 'Camada fraca sobre a imagem: em fotos com áreas claras e escuras o texto pode ficar ilegível. Use 40% ou mais.';
+            if (escura === t.textoEscuro) return t.textoEscuro ? 'Texto escuro sobre camada escura: escolha texto claro ou uma camada clara.' : 'Texto claro sobre camada clara: escolha texto escuro ou uma camada escura.';
+            return null;
+        }
+        const cores = t.fundo === 'COR' ? [t.cor1] : t.fundo === 'GRADIENTE' ? [t.cor1, t.cor2] : [];
+        const contrasteRuim = cores.some((c) => c && contraste(c, t.textoEscuro ? '#111827' : '#ffffff') < 4.5);
+        return contrasteRuim ? 'O texto pode ficar pouco legível sobre este fundo (contraste abaixo do mínimo de acessibilidade). Troque a cor do texto ou do fundo.' : null;
+    });
+
+    grupoTopo(p: PaginaTopo) {
+        return this.form.controls.topos.controls[p];
+    }
+
+    selosTopo(p: PaginaTopo) {
+        return this.grupoTopo(p).controls.selos;
+    }
+
+    private grupoSelo(s: SeloTopo) {
+        return this.fb.group({ icone: [s.icone, Validators.required], texto: [s.texto, [Validators.required, Validators.maxLength(60)]] });
+    }
+
+    /** Grupo do formulário de uma faixa (os selos são um FormArray, reconstruído em preencherTopo). */
+    private grupoTopoNovo(t: TopoPagina) {
+        return this.fb.group({
+            fundo: this.fb.control<FundoTopo>(t.fundo),
+            cor1: this.fb.control<string | null>(t.cor1),
+            cor2: this.fb.control<string | null>(t.cor2),
+            angulo: this.fb.control<number | null>(t.angulo),
+            imagemUrl: this.fb.control<string | null>(t.imagemUrl),
+            imagemPosicao: this.fb.control<TopoPagina['imagemPosicao']>(t.imagemPosicao),
+            sobreposicao: this.fb.control<number | null>(t.sobreposicao),
+            corSobreposicao: this.fb.control<string | null>(t.corSobreposicao),
+            decoracao: [t.decoracao],
+            textoEscuro: [t.textoEscuro],
+            corDestaque: this.fb.control<string | null>(t.corDestaque),
+            altura: this.fb.control<AlturaTopo | null>(t.altura),
+            chapeu: this.fb.control<string | null>(t.chapeu, Validators.maxLength(80)),
+            titulo: this.fb.control<string | null>(t.titulo, Validators.maxLength(120)),
+            destaque: this.fb.control<string | null>(t.destaque, Validators.maxLength(60)),
+            subtitulo: this.fb.control<string | null>(t.subtitulo, Validators.maxLength(300)),
+            mostrarSelos: [t.mostrarSelos],
+            selos: this.fb.array(t.selos.map((x) => this.grupoSelo(x)))
+        });
+    }
+
+    private preencherTopo(p: PaginaTopo, t: TopoPagina) {
+        const g = this.grupoTopo(p);
+        g.controls.selos.clear({ emitEvent: false });
+        t.selos.forEach((x) => g.controls.selos.push(this.grupoSelo(x), { emitEvent: false }));
+        g.reset(t);
+    }
+
+    restaurarTopo(p: PaginaTopo) {
+        this.preencherTopo(p, TOPOS_PADRAO[p]);
+        this.grupoTopo(p).markAsDirty();
+    }
+
+    adicionarSelo(p: PaginaTopo) {
+        const selos = this.selosTopo(p);
+        if (selos.length >= 4) return;
+        const usados = new Set(selos.controls.map((c) => c.controls.icone.value));
+        selos.push(this.grupoSelo({ icone: ICONES_SELO.find((i) => !usados.has(i.value))?.value ?? 'pi-check-circle', texto: '' }));
+        selos.markAsDirty();
+        // foco no texto do selo novo
+        setTimeout(() => document.querySelectorAll<HTMLInputElement>('[formarrayname="selos"] input[formcontrolname="texto"]')[selos.length - 1]?.focus());
+    }
+
+    removerSelo(p: PaginaTopo, i: number) {
+        this.selosTopo(p).removeAt(i);
+        this.selosTopo(p).markAsDirty();
+    }
+
+    corDestaquePropria(p: PaginaTopo, sim: boolean) {
+        const c = this.grupoTopo(p).controls.corDestaque;
+        c.setValue(sim ? (this.grupoTopo(p).controls.textoEscuro.value ? '#1d4ed8' : '#a5f3fc') : null);
+        c.markAsDirty();
+    }
     /**
      * Liga/desliga da aba Regras, agrupados por assunto, com o efeito de cada estado.
      * A aba Regras é o lugar dos recursos que o administrador ativa ou desativa no site: regra nova entra aqui
@@ -901,9 +1298,13 @@ export class ConfiguracoesPage {
             sitemapSeo: c.sitemapSeo ?? true,
             etapasContatos: c.etapasContatos ?? true,
             agendamentoVisita: c.agendamentoVisita ?? true,
+            layoutBusca: c.layoutBusca ?? 'LISTA',
             autoExclusaoConta: c.autoExclusaoConta ?? true,
             diasEsperaExclusao: c.diasEsperaExclusao ?? 7
         });
+        this.preencherTopo('home', topoDaPagina(c.topos, 'home'));
+        this.preencherTopo('anunciar', topoDaPagina(c.topos, 'anunciar'));
+        this.form.controls.topos.markAsPristine();
         this.tema.set({ preset: c.temaPreset as PresetName, primary: c.temaPrimaria, surface: c.temaSurface, mode: c.temaModo });
         this.temaSalvo.set(this.tema());
     }
@@ -925,7 +1326,9 @@ export class ConfiguracoesPage {
                 ? { summary: 'Informe o nome do app', detail: 'Aba Identidade.' }
                 : f.seoPalavrasChave.invalid
                   ? { summary: 'Palavras-chave longas demais', detail: `O total passou de ${LIMITE_PALAVRAS} caracteres (aba SEO).` }
-                  : { summary: 'Confira os dados de contato', detail: 'E-mail ou endereço de rede social inválido (aba Contato).' };
+                  : f.topos.invalid
+                    ? { summary: 'Confira a aba Páginas', detail: 'Há selo sem texto ou texto longo demais.' }
+                    : { summary: 'Confira os dados de contato', detail: 'E-mail ou endereço de rede social inválido (aba Contato).' };
             this.msg.add({ severity: 'warn', ...motivo });
             return;
         }
@@ -949,13 +1352,16 @@ export class ConfiguracoesPage {
             temaPreset: t.preset,
             temaPrimaria: t.primary,
             temaSurface: t.surface,
-            temaModo: t.mode
+            temaModo: t.mode,
+            // só envia os topos quando mudaram (nulo = o backend mantém o que está salvo)
+            topos: this.form.controls.topos.dirty ? { home: limparTopo(v.topos.home as TopoPagina), anunciar: limparTopo(v.topos.anunciar as TopoPagina) } : null
         };
         this.salvando.set(true);
         this.config.salvar(dto).subscribe({
             next: () => {
                 this.salvando.set(false);
                 this.temaSalvo.set(t);
+                this.form.controls.topos.markAsPristine();
                 this.theme.resetToSite();
                 this.msg.add({ severity: 'success', summary: 'Configurações salvas', detail: 'Já valem para todos os visitantes.' });
             },
@@ -998,4 +1404,32 @@ function avaliarTamanho(n: number, min: number, max: number, vazio: string) {
         texto: `${n} caracteres · ${ok ? 'bom' : n < min ? 'curto' : 'longo, pode ser cortado'}`,
         classe: ok ? 'text-green-700 dark:text-green-400 font-medium' : 'text-amber-700 dark:text-amber-400 font-medium'
     };
+}
+
+/** Textos sem espaços nas pontas (vazio vira nulo) e selos sem texto descartados, antes de salvar. */
+function limparTopo(t: TopoPagina): TopoPagina {
+    const texto = (v: string | null) => (v?.trim() ? v.trim() : null);
+    return {
+        ...t,
+        chapeu: texto(t.chapeu),
+        titulo: texto(t.titulo),
+        destaque: texto(t.destaque),
+        subtitulo: texto(t.subtitulo),
+        selos: t.selos.map((x) => ({ icone: x.icone, texto: x.texto.trim() })).filter((x) => x.texto)
+    };
+}
+
+/** Luminância relativa (WCAG) de uma cor #rrggbb. */
+function luminancia(hex: string): number {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Razão de contraste WCAG entre duas cores #rrggbb (4,5 é o mínimo AA para texto normal). */
+function contraste(a: string, b: string): number {
+    const [l1, l2] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+    return (l1 + 0.05) / (l2 + 0.05);
 }

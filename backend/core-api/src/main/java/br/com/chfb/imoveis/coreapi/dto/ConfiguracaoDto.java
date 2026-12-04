@@ -2,6 +2,7 @@ package br.com.chfb.imoveis.coreapi.dto;
 
 import br.com.chfb.imoveis.coreapi.entity.Configuracao;
 import br.com.chfb.imoveis.sharedkernel.port.ExibicaoTelefonePolicy;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -54,9 +55,14 @@ public record ConfiguracaoDto(
         /** Etapas e anotações nos contatos recebidos (nulo mantém o valor atual). */
         Boolean etapasContatos,
         /** Agendamento de visitas (nulo mantém o valor atual). */
-        Boolean agendamentoVisita) {
+        Boolean agendamentoVisita,
+        /** Layout padrão dos resultados da busca: LISTA ou GRADE (nulo mantém o valor atual). */
+        @Pattern(regexp = "LISTA|GRADE") String layoutBusca,
+        /** Aparência das faixas de topo da home e de /anunciar (nulo mantém o valor atual). */
+        @Valid ToposSite topos) {
 
-    public static ConfiguracaoDto of(Configuracao c) {
+    /** @param topos lido do JSON da coluna pelo service (nulo = aparência padrão) */
+    public static ConfiguracaoDto of(Configuracao c, ToposSite topos) {
         return new ConfiguracaoDto(c.getNomeApp(), c.getSlogan(), c.getLogoUrl(), c.getLogoEscuroUrl(),
                 c.getFaviconUrl(), c.getSeoTitulo(), c.getSeoDescricao(), c.getSeoPalavrasChave(), c.getSeoImagemUrl(),
                 c.getEmailContato(), c.getTelefoneContato(), c.getWhatsapp(), c.getEndereco(), c.getInstagram(),
@@ -65,9 +71,10 @@ public record ConfiguracaoDto(
                 c.isAbrirAnuncioNovaJanela(), c.getTelefoneAnunciante(), c.isSimulacaoFinanciamento(),
                 c.isAlertaQuedaPreco(), c.isImpressaoAnuncio(), c.isAutoExclusaoConta(), c.getDiasEsperaExclusao(),
                 c.isVistosRecentes(), c.isRelatorioAnuncio(), c.isSitemapSeo(), c.isEtapasContatos(),
-                c.isAgendamentoVisita());
+                c.isAgendamentoVisita(), c.getLayoutBusca(), topos);
     }
 
+    /** Aplica os campos simples; {@code topos} é gravado pelo service (precisa do conversor de JSON). */
     public void aplicar(Configuracao c) {
         c.setNomeApp(nomeApp.trim());
         c.setSlogan(slogan);
@@ -124,6 +131,9 @@ public record ConfiguracaoDto(
         }
         if (agendamentoVisita != null) {
             c.setAgendamentoVisita(agendamentoVisita);
+        }
+        if (layoutBusca != null) {
+            c.setLayoutBusca(layoutBusca);
         }
     }
 }

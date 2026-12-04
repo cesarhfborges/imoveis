@@ -640,6 +640,10 @@ export interface Configuracao {
     etapasContatos: boolean;
     /** Regra: agendamento de visitas pela página do imóvel. */
     agendamentoVisita: boolean;
+    /** Layout padrão dos resultados da busca (o visitante pode trocar na própria busca). */
+    layoutBusca: LayoutBusca;
+    /** Aparência das faixas de topo da home e de /anunciar (nulo = padrão; ver TOPOS_PADRAO). */
+    topos: ToposSite | null;
     /** Regra: "Remover conta" em Meus dados (o próprio usuário pede a remoção definitiva). */
     autoExclusaoConta: boolean;
     /** Dias entre o pedido de remoção da conta e a remoção definitiva (1 a 90). */
@@ -730,6 +734,74 @@ export interface RelatorioAnuncio {
     favoritosPorDia: PontoDia[];
     /** Mudanças de preço, da mais recente para a mais antiga. */
     precos: { em: string; anterior: number; novo: number }[];
+    /** Do interesse ao fechamento, no período. */
+    funil: FunilAnuncio;
+    /** Anúncios ativos parecidos na região (nulo se não houver nenhum). */
+    mercado: MercadoAnuncio | null;
+    qualidade: { nota: number; itens: ItemQualidade[] };
+    /** Clientes logados que abriram o anúncio no período (última vez de cada um). */
+    clientesLogados: number;
+}
+
+export interface FunilAnuncio {
+    visitas: number;
+    favoritos: number;
+    contatos: number;
+    /** Visitas presenciais pedidas no período (qualquer situação) e, delas, as confirmadas. */
+    agendamentos: number;
+    agendamentosConfirmados: number;
+    /** Contatos do período por etapa atual. */
+    etapas: Record<EtapaContato, number>;
+}
+
+/** Comparação com anúncios ativos do mesmo tipo e finalidade (bairro, ou cidade se o bairro tiver poucos). */
+export interface MercadoAnuncio {
+    escopo: 'BAIRRO' | 'CIDADE';
+    regiao: string;
+    anuncios: number;
+    precoMediano: number;
+    precoMinimo: number;
+    precoMaximo: number;
+    precoM2Mediano: number | null;
+    /** Preço/m² deste anúncio (nulo sem área útil). */
+    precoM2: number | null;
+    /** Quantos dos parecidos custam menos que este. */
+    maisBaratos: number;
+    mediaVisitas: number;
+    /** Os mais parecidos da cidade: proximidade, endereço, áreas, quartos, suítes e vagas. */
+    parecidos: ImovelParecido[];
+    precoMedioParecidos: number | null;
+    precoM2MedioParecidos: number | null;
+    /** Área útil × preço/m² médio dos mais parecidos. */
+    valorEstimado: number | null;
+}
+
+export interface ImovelParecido {
+    id: number;
+    codigo: string;
+    titulo: string;
+    bairro: string;
+    endereco: string | null;
+    preco: number;
+    areaUtil: number | null;
+    areaTotal: number | null;
+    quartos: number | null;
+    suites: number | null;
+    vagas: number | null;
+    precoM2: number | null;
+    /** Distância pelo mapa (nula sem coordenadas). */
+    distanciaKm: number | null;
+    /** Mesmo início de endereço (ex.: "SQS 108"). */
+    mesmaRua: boolean;
+    /** 0 a 100. */
+    semelhanca: number;
+}
+
+export interface ItemQualidade {
+    chave: string;
+    rotulo: string;
+    ok: boolean;
+    detalhe: string;
 }
 
 /** Valor de um dia numa série (dia em `yyyy-MM-dd`). */
@@ -1361,6 +1433,139 @@ export const EXIBICOES_TELEFONE: { value: ExibicaoTelefone; label: string; dica:
     { value: 'MOSTRAR', label: 'Mostrar', dica: 'O telefone aparece completo para todos os visitantes.' },
     { value: 'MOSTRAR_APENAS_LOGADO', label: 'Mostrar apenas para quem está logado', dica: 'Aparece só o início, ex.: (61) 99999…; o número completo aparece ao clicar em "Ver telefone", para quem entrou na conta.' },
     { value: 'OCULTAR', label: 'Ocultar', dica: 'O telefone do anunciante não aparece no site; o contato fica só pelo formulário.' }
+];
+
+/** Layout dos resultados da busca: um cartão horizontal por linha ou cartões lado a lado (Configurações > Regras). */
+export type LayoutBusca = 'LISTA' | 'GRADE';
+
+export const LAYOUTS_BUSCA: { value: LayoutBusca; label: string; icone: string; dica: string }[] = [
+    { value: 'LISTA', label: 'Lista', icone: 'pi pi-list', dica: 'Um imóvel por linha, com a foto à esquerda e todos os detalhes ao lado.' },
+    { value: 'GRADE', label: 'Lado a lado', icone: 'pi pi-th-large', dica: 'Cartões verticais lado a lado, com a foto em cima; cabem mais imóveis na tela.' }
+];
+
+/** Fundo da faixa de topo: degradê padrão do tema, cor sólida, degradê de duas cores ou imagem. */
+export type FundoTopo = 'PADRAO' | 'COR' | 'GRADIENTE' | 'IMAGEM';
+export type AlturaTopo = 'COMPACTA' | 'NORMAL' | 'AMPLA';
+
+/** Item com ícone abaixo do texto da faixa (ex.: "Busca livre, sem cadastro"). */
+export interface SeloTopo {
+    /** Ícone do PrimeIcons, sem o "pi " (ex.: "pi-search"). */
+    icone: string;
+    texto: string;
+}
+
+/** Uma faixa de topo (espelha ToposSite.TopoPagina do backend). */
+export interface TopoPagina {
+    fundo: FundoTopo;
+    cor1: string | null;
+    cor2: string | null;
+    angulo: number | null;
+    imagemUrl: string | null;
+    imagemPosicao: 'center' | 'top' | 'bottom' | null;
+    /** Camada de cor sobre a imagem (0 a 90%). */
+    sobreposicao: number | null;
+    corSobreposicao: string | null;
+    /** Malha, brilhos e silhueta de prédios por cima do fundo. */
+    decoracao: boolean;
+    /** Texto escuro, para fundos claros. */
+    textoEscuro: boolean;
+    /** Cor do trecho destacado do título (nula = degradê padrão). */
+    corDestaque: string | null;
+    altura: AlturaTopo | null;
+    chapeu: string | null;
+    /** Na página inicial, vazio = usa o slogan do site. */
+    titulo: string | null;
+    destaque: string | null;
+    subtitulo: string | null;
+    mostrarSelos: boolean;
+    selos: SeloTopo[];
+}
+
+export interface ToposSite {
+    home: TopoPagina | null;
+    anunciar: TopoPagina | null;
+}
+
+export type PaginaTopo = keyof ToposSite;
+
+const TOPO_BASE: Omit<TopoPagina, 'chapeu' | 'titulo' | 'destaque' | 'subtitulo' | 'selos'> = {
+    fundo: 'PADRAO',
+    cor1: '#0b3d2e',
+    cor2: '#1f7a55',
+    angulo: 135,
+    imagemUrl: null,
+    imagemPosicao: 'center',
+    sobreposicao: 55,
+    corSobreposicao: '#000000',
+    decoracao: true,
+    textoEscuro: false,
+    corDestaque: null,
+    altura: 'NORMAL',
+    mostrarSelos: true
+};
+
+/** Aparência e textos padrão de cada faixa (os mesmos de antes da personalização). */
+export const TOPOS_PADRAO: Record<PaginaTopo, TopoPagina> = {
+    home: {
+        ...TOPO_BASE,
+        chapeu: 'Compra, aluguel, lançamentos e temporada',
+        titulo: null,
+        destaque: null,
+        subtitulo: 'Casas, apartamentos, lotes e salas para comprar ou alugar, direto com corretores e imobiliárias.',
+        selos: [
+            { icone: 'pi-search', texto: 'Busca livre, sem cadastro' },
+            { icone: 'pi-comments', texto: 'Contato direto com o anunciante' },
+            { icone: 'pi-verified', texto: 'Corretores com CRECI' }
+        ]
+    },
+    anunciar: {
+        ...TOPO_BASE,
+        chapeu: 'Exclusivo para corretores e imobiliárias',
+        titulo: 'Seu imóvel anunciado',
+        destaque: 'em nosso portal',
+        subtitulo: 'Alugar ou vender é mais fácil do que você imagina. Faça o cadastro, publique seus anúncios pelo painel e receba os contatos dos interessados.',
+        selos: [
+            { icone: 'pi-images', texto: 'Anúncios com fotos e mapa' },
+            { icone: 'pi-inbox', texto: 'Contatos direto no painel' },
+            { icone: 'pi-chart-line', texto: 'Visualizações de cada anúncio' }
+        ]
+    }
+};
+
+/** Faixa de uma página com os valores padrão nos campos que faltarem. */
+export function topoDaPagina(topos: ToposSite | null | undefined, pagina: PaginaTopo): TopoPagina {
+    const t = topos?.[pagina];
+    return t ? { ...TOPOS_PADRAO[pagina], ...t, selos: t.selos ?? TOPOS_PADRAO[pagina].selos } : TOPOS_PADRAO[pagina];
+}
+
+/** Ícones oferecidos para os selos (PrimeIcons). */
+export const ICONES_SELO: { value: string; label: string }[] = [
+    { value: 'pi-search', label: 'Busca' },
+    { value: 'pi-comments', label: 'Conversa' },
+    { value: 'pi-verified', label: 'Verificado' },
+    { value: 'pi-check-circle', label: 'Confirmação' },
+    { value: 'pi-star', label: 'Estrela' },
+    { value: 'pi-heart', label: 'Coração' },
+    { value: 'pi-home', label: 'Casa' },
+    { value: 'pi-building', label: 'Prédio' },
+    { value: 'pi-map-marker', label: 'Localização' },
+    { value: 'pi-map', label: 'Mapa' },
+    { value: 'pi-images', label: 'Fotos' },
+    { value: 'pi-camera', label: 'Câmera' },
+    { value: 'pi-inbox', label: 'Caixa de entrada' },
+    { value: 'pi-envelope', label: 'E-mail' },
+    { value: 'pi-phone', label: 'Telefone' },
+    { value: 'pi-whatsapp', label: 'WhatsApp' },
+    { value: 'pi-chart-line', label: 'Gráfico' },
+    { value: 'pi-wallet', label: 'Carteira' },
+    { value: 'pi-dollar', label: 'Dinheiro' },
+    { value: 'pi-key', label: 'Chave' },
+    { value: 'pi-shield', label: 'Segurança' },
+    { value: 'pi-clock', label: 'Relógio' },
+    { value: 'pi-calendar', label: 'Calendário' },
+    { value: 'pi-users', label: 'Pessoas' },
+    { value: 'pi-sparkles', label: 'Brilho' },
+    { value: 'pi-bolt', label: 'Rapidez' }
 ];
 
 // ---------------------------------------------------------------- perfil público de anunciantes

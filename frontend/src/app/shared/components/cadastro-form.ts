@@ -12,6 +12,7 @@ import { ButtonModule } from 'primeng/button';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { MessageModule } from 'primeng/message';
 import { AuthService } from '@/app/core/services/auth.service';
+import { ConfigService } from '@/app/core/services/config.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { DocumentoPublico, Perfil, Sessao } from '@/app/core/models/models';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
@@ -24,6 +25,8 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
  * Cadastro de conta.
  *  - modo "escolha": a pessoa marca se é cliente ou corretor/imobiliária (/conta/cadastro);
  *  - modo "anunciante": só corretor ou imobiliária, com CPF/CNPJ e CRECI (/anunciar).
+ * Com a regra "Cadastro de corretores e imobiliárias pelo site" desligada, o modo "escolha" vira só cadastro de
+ * cliente (a opção de anunciar nem aparece); o /anunciar mostra o aviso de cadastro fechado sem usar este formulário.
  *
  * Os dois grupos de radio têm `name` próprio: o PrimeNG agrupa radios do mesmo formulário pelo `name`, e sem ele
  * marcar "Imobiliária" desmarcava visualmente "Anunciar".
@@ -33,7 +36,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
     imports: [ReactiveFormsModule, FormsModule, CheckboxModule, DialogModule, DocumentoConteudo, InputTextModule, InputMaskModule, PasswordModule, ButtonModule, RadioButtonModule, MessageModule, TelefoneInput],
     template: `
         <form [formGroup]="form" (ngSubmit)="cadastrar()" class="flex flex-col gap-5" novalidate>
-            @if (modo() === 'escolha') {
+            @if (modo() === 'escolha' && cadastroAnuncianteAberto()) {
                 <fieldset class="flex flex-col gap-2 border-0 p-0 m-0 min-w-0">
                     <legend class="font-medium mb-2">Quero</legend>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -182,6 +185,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
 export class CadastroForm {
     private auth = inject(AuthService);
     private fb = inject(NonNullableFormBuilder);
+    private config = inject(ConfigService).config;
 
     modo = input<'escolha' | 'anunciante'>('escolha');
     cadastrou = output<Sessao>();
@@ -205,7 +209,9 @@ export class CadastroForm {
     tipo = toSignal(this.form.controls.tipo.valueChanges, { initialValue: 'CLIENTE' as Perfil });
     private tipoAnunciante = toSignal(this.form.controls.tipoAnunciante.valueChanges, { initialValue: 'CORRETOR' as const });
 
-    anunciante = computed(() => this.modo() === 'anunciante' || this.tipo() === 'CORRETOR');
+    /** Regra do site: cadastro de corretores e imobiliárias pelo site (Configurações > Regras). */
+    cadastroAnuncianteAberto = computed(() => this.config().permitirCadastroCorretor !== false);
+    anunciante = computed(() => this.modo() === 'anunciante' || (this.cadastroAnuncianteAberto() && this.tipo() === 'CORRETOR'));
     ehImobiliaria = computed(() => this.anunciante() && this.tipoAnunciante() === 'IMOBILIARIA');
 
     enviando = signal(false);
