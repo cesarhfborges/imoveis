@@ -17,7 +17,7 @@ import { TopoFaixa } from '@/app/shared/components/topo-faixa';
     selector: 'app-home-page',
     imports: [RouterLink, AccordionModule, SkeletonModule, FiltrosBusca, ImovelCardMini, TopoFaixa],
     template: `
-        <!-- aparência e textos definidos em /admin/configuracoes > Topos das páginas -->
+        <!-- aparência e textos definidos em /admin/configuracoes > Páginas -->
         <section appTopoFaixa [topo]="topo()" grade="hero__conteudo" tituloId="hero-titulo" [tituloPadrao]="titulo()" aria-labelledby="hero-titulo">
             <div class="hero__busca">
                 <app-filtros-busca variante="hero" (buscar)="buscar($event)" />
@@ -160,7 +160,7 @@ export class HomePage {
     private dadosEstruturados = inject(DadosEstruturadosService);
     cfg = this.config.config;
 
-    /** Faixa do topo (aparência e textos de Configurações > Topos das páginas). */
+    /** Faixa do topo (aparência e textos de Configurações > Páginas). */
     topo = computed(() => topoDaPagina(this.cfg().topos, 'home'));
 
     /** Título padrão do hero (quando o administrador não define um): o slogan, destacando o fim da frase. */

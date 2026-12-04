@@ -4,7 +4,7 @@ import { HeroDecor } from './hero-decor';
 
 /**
  * Faixa de topo (hero) das páginas públicas, com a aparência e os textos definidos em
- * /admin/configuracoes > Topos das páginas: fundo (padrão, cor, degradê ou imagem), decoração, cor do texto,
+ * /admin/configuracoes > Páginas: fundo (padrão, cor, degradê ou imagem), decoração, cor do texto,
  * altura, chapéu, título com destaque, subtítulo e selos.
  *
  * Uso: `<section appTopoFaixa [topo]="..." grade="hero__conteudo" tituloId="hero-titulo" aria-labelledby="hero-titulo">`.

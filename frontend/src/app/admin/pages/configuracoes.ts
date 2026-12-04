@@ -72,7 +72,7 @@ import { CampoCor } from '@/app/shared/components/campo-cor';
                     <p-tab value="seo">SEO</p-tab>
                     <p-tab value="contato">Contato</p-tab>
                     <p-tab value="tema">Tema</p-tab>
-                    <p-tab value="topos">Topos das páginas</p-tab>
+                    <p-tab value="topos">Páginas</p-tab>
                     <p-tab value="regras">Regras</p-tab>
                     <p-tab value="documentos">Documentos</p-tab>
                 </p-tablist>
@@ -955,7 +955,7 @@ export class ConfiguracoesPage {
     readonly exibicoesTelefone = EXIBICOES_TELEFONE;
     readonly layoutsBusca = LAYOUTS_BUSCA;
 
-    // --- Topos das páginas ---
+    // --- Páginas ---
     readonly paginasTopo: { value: PaginaTopo; label: string; rota: string; descricao: string }[] = [
         { value: 'home', label: 'Página inicial', rota: '/', descricao: 'Faixa do topo da página inicial, com a busca ao lado.' },
         { value: 'anunciar', label: 'Anunciar', rota: '/anunciar', descricao: 'Faixa do topo de /anunciar; o formulário de cadastro sobe sobre a parte de baixo dela.' }
@@ -1327,7 +1327,7 @@ export class ConfiguracoesPage {
                 : f.seoPalavrasChave.invalid
                   ? { summary: 'Palavras-chave longas demais', detail: `O total passou de ${LIMITE_PALAVRAS} caracteres (aba SEO).` }
                   : f.topos.invalid
-                    ? { summary: 'Confira os topos das páginas', detail: 'Há selo sem texto ou texto longo demais (aba Topos das páginas).' }
+                    ? { summary: 'Confira a aba Páginas', detail: 'Há selo sem texto ou texto longo demais.' }
                     : { summary: 'Confira os dados de contato', detail: 'E-mail ou endereço de rede social inválido (aba Contato).' };
             this.msg.add({ severity: 'warn', ...motivo });
             return;

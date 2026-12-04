@@ -17,7 +17,7 @@ import { AuthService } from '@/app/core/services/auth.service';
     selector: 'app-anunciar-page',
     imports: [RouterLink, CadastroForm, TopoFaixa, TelefonePipe],
     template: `
-        <!-- aparência e textos definidos em /admin/configuracoes > Topos das páginas -->
+        <!-- aparência e textos definidos em /admin/configuracoes > Páginas -->
         <section appTopoFaixa class="anunciar-topo" [topo]="topo()" grade="anunciar-topo__grade" tituloId="anunciar-titulo" iconeChapeu="pi-verified" aria-labelledby="anunciar-titulo"></section>
 
         <div class="site-container anunciar">
@@ -89,7 +89,7 @@ export class AnunciarPage {
     private config = inject(ConfigService);
     auth = inject(AuthService);
     cfg = this.config.config;
-    /** Faixa do topo (aparência e textos de Configurações > Topos das páginas). */
+    /** Faixa do topo (aparência e textos de Configurações > Páginas). */
     topo = computed(() => topoDaPagina(this.cfg().topos, 'anunciar'));
 
     passos = [

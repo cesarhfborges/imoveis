@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Aparência das faixas de topo das páginas públicas, cada uma definida à parte (aba "Topos das páginas" em
+ * Aparência das faixas de topo das páginas públicas, cada uma definida à parte (aba "Páginas" em
  * /admin/configuracoes). Página nula = aparência padrão. Gravada como JSON na coluna {@code configuracoes.topos}.
  */
 public record ToposSite(@Valid TopoPagina home, @Valid TopoPagina anunciar) {
