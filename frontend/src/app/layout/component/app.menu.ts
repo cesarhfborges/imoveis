@@ -1,13 +1,15 @@
 import { Component, DestroyRef, computed, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, PRIMARY_OUTLET, Router } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
+import { caminhoDoLink } from './menu-rota';
 import { AuthService } from '@/app/core/services/auth.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { ModeracaoService } from '@/app/core/services/moderacao.service';
 import { RealtimeService, canalDoUsuario } from '@/app/core/services/realtime.service';
 import { ContadorPendencias } from '@/app/core/models/models';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs/operators';
 
 /** Menu lateral: muda conforme a área (conta/admin) e o perfil ativo. */
 @Component({
@@ -16,7 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     template: `<ul class="layout-menu">
         @for (item of model(); track item.label) {
             @if (!item.separator) {
-                <li app-menuitem [item]="item" [root]="true"></li>
+                <li app-menuitem [item]="item" [root]="true" [rotaAtiva]="rotaAtiva()"></li>
             } @else {
                 <li class="menu-separator"></li>
             }
@@ -30,7 +32,35 @@ export class AppMenu {
     private moderacao = inject(ModeracaoService);
     private config = inject(ConfigService);
 
+    private router = inject(Router);
+
     private area = (this.route.snapshot.data['area'] as string) ?? this.route.parent?.snapshot.data['area'] ?? 'conta';
+
+    /** Caminho da URL atual, sem query, fragmento e parâmetros de matriz. */
+    private caminhoAtual = toSignal(
+        this.router.events.pipe(
+            filter((e) => e instanceof NavigationEnd),
+            map(() => this.caminhoDaUrl(this.router.url))
+        ),
+        { initialValue: this.caminhoDaUrl(this.router.url) }
+    );
+
+    /**
+     * Link do item que deve ficar marcado: o que casa com a URL atual (igual ou como prefixo de uma rota filha, ex.:
+     * `/admin/anuncios/667` → "Todos os anúncios") e, entre os que casam, o mais específico — assim `/admin/anuncios/novo`
+     * marca só "Novo anúncio". Links de um segmento só (`/admin`, `/conta`, `/venda`) casam apenas por igualdade, senão o
+     * "Painel"/"Início" acenderia em toda página da área que não tem item próprio no menu.
+     */
+    rotaAtiva = computed<string | null>(() => {
+        const atual = this.caminhoAtual();
+        let melhor: string | null = null;
+        for (const link of AppMenu.links(this.model())) {
+            const raiz = link.split('/').filter(Boolean).length <= 1;
+            const casa = atual === link || (!raiz && atual.startsWith(link + '/'));
+            if (casa && (!melhor || link.length > melhor.length)) melhor = link;
+        }
+        return melhor;
+    });
 
     constructor() {
         // selos do menu (denúncias aguardando a moderação / pendências aguardando o anunciante)
@@ -57,6 +87,15 @@ export class AppMenu {
                     .subscribe((c) => this.moderacao.contadorAnunciante.set(c));
             }
         }
+    }
+
+    private static links(itens: MenuItem[] | undefined): string[] {
+        return (itens ?? []).flatMap((i) => [...(i.visible === false ? [] : [caminhoDoLink(i.routerLink)].filter((c): c is string => !!c)), ...AppMenu.links(i.items)]);
+    }
+
+    private caminhoDaUrl(url: string): string {
+        const segmentos = this.router.parseUrl(url).root.children[PRIMARY_OUTLET]?.segments ?? [];
+        return '/' + segmentos.map((s) => s.path).join('/');
     }
 
     private static selo(n: number): string | undefined {

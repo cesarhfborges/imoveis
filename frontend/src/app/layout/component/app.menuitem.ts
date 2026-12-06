@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { RippleModule } from 'primeng/ripple';
 import { LayoutService } from '@/app/layout/service/layout.service';
 import { filter } from 'rxjs/operators';
+import { caminhoDoLink } from './menu-rota';
 
 @Component({
     selector: '[app-menuitem]',
@@ -28,8 +29,8 @@ import { filter } from 'rxjs/operators';
                 (click)="itemClick($event)"
                 [class]="item().class ?? ''"
                 [routerLink]="item().routerLink"
-                routerLinkActive="active-route"
-                [routerLinkActiveOptions]="item().routerLinkActiveOptions || { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+                [class.active-route]="ativo()"
+                [attr.aria-current]="ativo() ? 'page' : null"
                 [fragment]="item().fragment"
                 [queryParamsHandling]="item().queryParamsHandling"
                 [preserveFragment]="item().preserveFragment"
@@ -52,9 +53,9 @@ import { filter } from 'rxjs/operators';
             </a>
         }
         @if (hasChildren() && isVisible() && (root() || isActive())) {
-            <ul [animate.enter]="initialized() ? 'p-submenu-enter' : null" [animate.leave]="'p-submenu-leave'" [class.layout-root-submenulist]="root()">
+            <ul [animate.enter]="initialized() ? 'p-submenu-enter' : ''" [animate.leave]="'p-submenu-leave'" [class.layout-root-submenulist]="root()">
                 @for (child of item().items; track child?.label) {
-                    <li app-menuitem [item]="child" [parentPath]="fullPath()" [root]="false" [class]="child['badgeClass']"></li>
+                    <li app-menuitem [item]="child" [parentPath]="fullPath()" [root]="false" [rotaAtiva]="rotaAtiva()" [class]="child['badgeClass']"></li>
                 }
             </ul>
         }
@@ -107,6 +108,14 @@ export class AppMenuitem {
     root = input<boolean>(false);
 
     parentPath = input<string | null>(null);
+
+    /** Link do item marcado no menu, decidido pelo `AppMenu` (rota filha marca o item pai; vence o mais específico). */
+    rotaAtiva = input<string | null>(null);
+
+    ativo = computed(() => {
+        const link = caminhoDoLink(this.item()?.routerLink);
+        return !!link && link === this.rotaAtiva();
+    });
 
     isVisible = computed(() => this.item()?.visible !== false);
 
