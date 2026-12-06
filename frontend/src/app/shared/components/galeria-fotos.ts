@@ -107,6 +107,8 @@ import { Deslizar } from '@/app/shared/directives/deslizar';
         }
 
         @if (telaCheia()) {
+            <!-- clicar no fundo é atalho extra: pelo teclado, Escape fecha (listener de document:keydown) -->
+            <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
             <div
                 #visualizador
                 class="visualizador"

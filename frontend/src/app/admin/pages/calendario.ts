@@ -16,7 +16,7 @@ import { ModeracaoService } from '@/app/core/services/moderacao.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { PageHeader } from '@/app/shared/components/page-header';
-import { endOfDay, format, formatDate, startOfDay } from 'date-fns';
+import { endOfDay, format, startOfDay } from 'date-fns';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
 
 const NOMES_DIAS = ['', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'];

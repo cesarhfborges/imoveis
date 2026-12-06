@@ -119,4 +119,4 @@ Todo campo de digitação precisa abrir o teclado certo no celular. Ao criar ou 
 
 - MCP `angular-cli`: `get_best_practices`, `search_documentation` e `run_target` para build/lint.
 - MCP `webstorm`: problemas do arquivo, lint e rename refactoring.
-- Comandos: `npm start` (4200, proxy para 8080), `npm run build`, `npm run format` (Prettier), `npx eslint src`.
+- Comandos: `npm start` (4200, proxy para 8080), `npm run build`, `npm run format` (Prettier), `npm run lint` (ESLint 9, config "flat" em `eslint.config.js` com angular-eslint e typescript-eslint; `npm run lint:fix` corrige o automático).

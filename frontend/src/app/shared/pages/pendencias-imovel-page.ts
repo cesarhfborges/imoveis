@@ -222,7 +222,8 @@ export class PendenciasImovelPage {
 
     alternarSelecao(id: number, marcado: boolean) {
         const s = new Set(this.selecionadas());
-        marcado ? s.add(id) : s.delete(id);
+        if (marcado) s.add(id);
+        else s.delete(id);
         this.selecionadas.set(s);
     }
 

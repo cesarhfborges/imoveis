@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { AbstractControl, FormControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -165,9 +166,6 @@ const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORR
                     <label for="us-email">E-mail</label>
                     <input pInputText id="us-email" appTeclado="email" autocomplete="off" type="email" formControlName="email" />
                 </div>
-                @if (tipoConta() === 'ADMIN' && !editando()) {
-                    <p-message severity="warn" icon="pi pi-shield">A conta criada aqui tem acesso total à administração do site.</p-message>
-                }
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col gap-2">
                         <label for="us-tel">Telefone</label>
@@ -266,6 +264,7 @@ export class UsuariosPage {
     private msg = inject(MessageService);
     private confirm = inject(ConfirmationService);
     private fb = inject(NonNullableFormBuilder);
+    private router = inject(Router);
     private config = inject(ConfigService);
     meuId = inject(AuthService).usuario()?.id;
 
@@ -356,6 +355,11 @@ export class UsuariosPage {
     }
 
     abrir(u: Usuario | null) {
+        // administrador tem página própria
+        if (this.tipoConta() === 'ADMIN') {
+            void this.router.navigate(['/admin/usuarios/administradores', u ? u.id : 'novo']);
+            return;
+        }
         this.editando.set(u);
         this.form.reset({
             nome: u?.nome ?? '',
@@ -382,19 +386,18 @@ export class UsuariosPage {
             this.msg.add({ severity: 'warn', summary: 'Confira os dados', detail: docInvalido ? (this.erroDoc() ?? '') : 'Nome, e-mail válido e senha com pelo menos 8 caracteres.' });
             return;
         }
-        // o tipo de conta é o da tela; um administrador editado mantém os papéis que já tinha (ex.: também corretor,
-        // com perfil público), e mantém também CRECI e documento, que não aparecem nesta tela
-        const papeis: Perfil[] = tela === 'ADMIN' && u ? Array.from(new Set<Perfil>([...u.papeis, 'ADMIN'])) : [PAPEL[tela]];
+        // o tipo de conta é o da tela (administradores são editados na página própria: AdministradorEdicaoPage)
+        const papeis: Perfil[] = [PAPEL[tela]];
         const dto = {
             nome: v.nome,
             email: v.email,
             telefone: v.telefone || null,
-            creci: tela === 'ANUNCIANTE' ? v.creci || null : (u?.creci ?? null),
+            creci: tela === 'ANUNCIANTE' ? v.creci || null : null,
             papeis,
             ativo: v.ativo,
             senha: v.senha || null,
-            tipoAnunciante: tela === 'ANUNCIANTE' ? v.tipoAnunciante : tela === 'ADMIN' ? ((u?.tipoAnunciante as TipoAnunciante | null) ?? null) : null,
-            documento: tela === 'ADMIN' ? (u?.documento ?? null) : digitos(v.documento) || null
+            tipoAnunciante: tela === 'ANUNCIANTE' ? v.tipoAnunciante : null,
+            documento: digitos(v.documento) || null
         };
         this.salvando.set(true);
         (u ? this.admin.atualizarUsuario(u.id, dto) : this.admin.criarUsuario(dto)).subscribe({

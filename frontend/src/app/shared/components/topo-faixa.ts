@@ -11,6 +11,8 @@ import { HeroDecor } from './hero-decor';
  * O conteúdo projetado (ex.: o cartão de busca da home) entra na grade, ao lado dos textos.
  */
 @Component({
+    // componente aplicado como atributo em <section>/<div> (por isso o seletor não é app-*)
+    // eslint-disable-next-line @angular-eslint/component-selector
     selector: 'section[appTopoFaixa], div[appTopoFaixa]',
     imports: [HeroDecor],
     host: {

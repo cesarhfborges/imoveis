@@ -7,7 +7,7 @@ export function textoDoHtml(html: string | null | undefined): string {
     if (!html) return '';
     const div = document.createElement('div');
     div.innerHTML = html;
-    return (div.textContent ?? '').replace(/ /g, ' ').trim();
+    return (div.textContent ?? '').replace(/\u00a0/g, ' ').trim();
 }
 
 export function htmlVazio(html: string | null | undefined): boolean {

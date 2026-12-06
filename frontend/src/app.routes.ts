@@ -84,6 +84,9 @@ export const appRoutes: Routes = [
             { path: 'usuarios/clientes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'CLIENTE' } },
             { path: 'usuarios/anunciantes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ANUNCIANTE' } },
             { path: 'usuarios/administradores', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ADMIN' } },
+            // administrador: cadastro e edição em página própria (onde ficam as permissões)
+            { path: 'usuarios/administradores/novo', loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
+            { path: 'usuarios/administradores/:id', loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
             { path: 'configuracoes', loadComponent: () => import('./app/admin/pages/configuracoes').then((m) => m.ConfiguracoesPage) },
             { path: 'avisos', loadComponent: () => import('./app/admin/pages/avisos').then((m) => m.AvisosPage) },
             { path: 'financeiras', loadComponent: () => import('./app/admin/pages/financeiras').then((m) => m.FinanceirasPage) },

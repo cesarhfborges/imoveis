@@ -62,7 +62,8 @@ export class ContaService {
         return req.pipe(
             tap(() => {
                 const s = new Set(this.favoritos());
-                tem ? s.delete(id) : s.add(id);
+                if (tem) s.delete(id);
+                else s.add(id);
                 this.favoritos.set(s);
             })
         );
@@ -120,6 +121,10 @@ export class AdminService {
     /** Lista de uma tela da administração: clientes, anunciantes (corretores e imobiliárias) ou administradores. */
     usuarios(q: string | null, tipo: TipoConta, page = 0, size = 20): Observable<PageResponse<Usuario>> {
         return this.api.get('/app/admin/usuarios', { q, tipo, page, size });
+    }
+
+    usuario(id: number): Observable<Usuario> {
+        return this.api.get(`/app/admin/usuarios/${id}`);
     }
 
     criarUsuario(form: UsuarioAdminForm): Observable<Usuario> {

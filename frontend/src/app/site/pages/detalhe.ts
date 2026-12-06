@@ -1,5 +1,5 @@
 import { AnuncianteFoto } from '@/app/shared/components/anunciante-foto';
-import { Component, computed, inject, input, signal, effect } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, signal, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -341,7 +341,7 @@ import { AgendarVisita } from '@/app/shared/components/agendar-visita';
         }
     `
 })
-export class DetalhePage {
+export class DetalhePage implements OnDestroy {
     protected readonly slugTexto = slug;
     private imoveis = inject(ImovelService);
     private gestao = inject(GestaoAnunciosService);
