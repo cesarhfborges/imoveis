@@ -967,6 +967,7 @@ export class ConfiguracoesPage {
         etapasContatos: [true],
         agendamentoVisita: [true],
         notificacoesNavegador: [true],
+        documentacaoApi: [true],
         layoutBusca: this.fb.control<LayoutBusca>('LISTA'),
         topos: this.fb.group({ home: this.grupoTopoNovo(TOPOS_PADRAO.home), anunciar: this.grupoTopoNovo(TOPOS_PADRAO.anunciar) }),
         autoExclusaoConta: [true],
@@ -1238,6 +1239,20 @@ export class ConfiguracoesPage {
                     desligado: 'O site não pede permissão nem mostra avisos do navegador. As notificações continuam no sino e no aviso dentro da página.'
                 }
             ]
+        },
+        {
+            id: 'integracoes',
+            titulo: 'Integrações',
+            icone: 'pi-code',
+            descricao: 'Recursos para corretores e imobiliárias integrarem os sistemas deles ao site.',
+            regras: [
+                {
+                    campo: 'documentacaoApi',
+                    label: 'Documentação da API (Swagger)',
+                    ligado: 'A documentação da API aberta fica disponível em /api/docs, com o botão para testar as chamadas usando um token. Mostra só o que corretores e imobiliárias usam nas integrações.',
+                    desligado: 'O endereço /api/docs responde "não encontrado". A API continua funcionando normalmente para quem já tem token.'
+                }
+            ]
         }
     ] as const;
 
@@ -1329,6 +1344,7 @@ export class ConfiguracoesPage {
             etapasContatos: c.etapasContatos ?? true,
             agendamentoVisita: c.agendamentoVisita ?? true,
             notificacoesNavegador: c.notificacoesNavegador ?? true,
+            documentacaoApi: c.documentacaoApi ?? true,
             layoutBusca: c.layoutBusca ?? 'LISTA',
             autoExclusaoConta: c.autoExclusaoConta ?? true,
             diasEsperaExclusao: c.diasEsperaExclusao ?? 7

@@ -75,6 +75,10 @@ app:
     max-bytes: ${UPLOAD_MAX_FILE_SIZE:5MB}
   seed:
     demo: false
+  # Swagger (/api/docs): o grupo "Administração" (/api/v1/admin/**) só aparece com isto ligado. Em produção fica
+  # desligado: a documentação pública mostra só o que corretores e imobiliárias usam nas integrações.
+  documentacao-api:
+    administracao: ${APP_API_DOCS_ADMIN:false}
   # Tempo real (WebSocket): servidor Soketi, protocolo Pusher. Desligado, o front segue por consulta periódica.
   realtime:
     ativo: ${APP_REALTIME_ATIVO:false}
@@ -111,3 +115,21 @@ management:
       show-details: never
       probes:
         enabled: true
+
+# Documentação da API aberta (/api/v1/**): Swagger UI em /api/docs e o OpenAPI em /api/docs/openapi.json.
+# Fica fora de /api/v1, então abre sem token; liga/desliga em /admin/configuracoes > Regras (DocumentacaoApiFilter).
+# A API do site (/app/**) é só do front e não entra. Grupos (definições) em OpenApiConfig: "integracao" (consulta +
+# corretor/imobiliária, sempre) e "administracao" (só com app.documentacao-api.administracao).
+springdoc:
+  paths-to-match: /api/v1/imoveis/**, /api/v1/imoveis, /api/v1/corretor/**
+  default-flat-param-object: true
+  default-produces-media-type: application/json
+  writer-with-order-by-keys: true
+  api-docs:
+    path: /api/docs/openapi.json
+  swagger-ui:
+    path: /api/docs/swagger-ui.html
+    persist-authorization: true
+    operations-sorter: method
+    display-request-duration: true
+    doc-expansion: none

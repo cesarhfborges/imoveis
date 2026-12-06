@@ -3,7 +3,8 @@ package br.com.chfb.imoveis.coreapi.controller;
 import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
 import br.com.chfb.imoveis.coreapi.security.Permissoes;
-import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissaoHistoricoDto;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.RegistroAuditoriaDto;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissoesForm;
 import java.util.List;
 import java.time.LocalDate;
@@ -80,8 +81,8 @@ public class AdminUsuarioController {
     @HasPermission({})
     @PostMapping("/usuarios")
     @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioDto criar(@Valid @RequestBody UsuarioAdminForm form) {
-        return usuarios.criarPeloAdmin(form, Permissoes.doAtual());
+    public UsuarioDto criar(@Valid @RequestBody UsuarioAdminForm form, @AuthenticationPrincipal AuthUser admin) {
+        return usuarios.criarPeloAdmin(form, admin, Permissoes.doAtual());
     }
 
     @HasPermission({})
@@ -99,10 +100,13 @@ public class AdminUsuarioController {
         return usuarios.atualizarPermissoes(id, form.permissoes(), admin, Permissoes.doAtual());
     }
 
+    /** Histórico da conta (auditoria): cadastro, edições, senha, situação, permissões, tokens… do mais novo ao mais antigo. */
     @HasPermission({})
-    @GetMapping("/usuarios/{id}/permissoes/historico")
-    public List<PermissaoHistoricoDto> historicoPermissoes(@PathVariable Long id) {
-        return usuarios.historicoPermissoes(id, Permissoes.doAtual());
+    @GetMapping("/usuarios/{id}/historico")
+    public PageResponse<RegistroAuditoriaDto> historico(@PathVariable Long id,
+            @RequestParam(required = false) EventoConta evento, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return usuarios.historico(id, evento, page, size, Permissoes.doAtual());
     }
 
     /** Desativa a conta (os anúncios e o histórico são mantidos). */

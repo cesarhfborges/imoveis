@@ -40,6 +40,7 @@ export const CONFIG_PADRAO: Configuracao = {
     etapasContatos: true,
     agendamentoVisita: true,
     notificacoesNavegador: true,
+    documentacaoApi: true,
     layoutBusca: 'LISTA',
     topos: null,
     autoExclusaoConta: true,

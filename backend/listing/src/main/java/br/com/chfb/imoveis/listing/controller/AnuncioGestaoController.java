@@ -34,6 +34,7 @@ import br.com.chfb.imoveis.listing.service.ImovelService;
 import br.com.chfb.imoveis.listing.service.PainelService;
 import br.com.chfb.imoveis.sharedkernel.dto.PageResponse;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 
 /**
@@ -59,18 +60,21 @@ public class AnuncioGestaoController {
         this.painel = painel;
     }
 
+    @Operation(summary = "Lista anúncios (corretor: os seus; administração: todos), com os filtros da busca")
     @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/imoveis")
     public PageResponse<ImovelResumo> listar(@ModelAttribute ImovelFiltro filtro, @AuthenticationPrincipal AuthUser u) {
         return u.isAdmin() ? imoveis.buscarAdmin(filtro) : imoveis.buscarDoAnunciante(u.id(), filtro);
     }
 
+    @Operation(summary = "Dados completos de um anúncio para edição")
     @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/imoveis/{id}")
     public ImovelDetalhe detalhe(@PathVariable Long id, @AuthenticationPrincipal AuthUser u) {
         return imoveis.detalheParaEdicao(id, u);
     }
 
+    @Operation(summary = "Cadastra um anúncio")
     @HasPermission({ Permissao.ANUNCIOS_CREATE })
     @PostMapping("/imoveis")
     @ResponseStatus(HttpStatus.CREATED)
@@ -78,6 +82,7 @@ public class AnuncioGestaoController {
         return imoveis.criar(form, u);
     }
 
+    @Operation(summary = "Atualiza um anúncio")
     @HasPermission({ Permissao.ANUNCIOS_UPDATE })
     @PutMapping("/imoveis/{id}")
     public ImovelDetalhe atualizar(@PathVariable Long id, @Valid @RequestBody ImovelForm form,
@@ -85,6 +90,7 @@ public class AnuncioGestaoController {
         return imoveis.atualizar(id, form, u);
     }
 
+    @Operation(summary = "Muda a situação do anúncio (ativo, pausado, vendido…)")
     @HasPermission({ Permissao.ANUNCIOS_STATUS })
     @PatchMapping("/imoveis/{id}/status")
     public ImovelDetalhe status(@PathVariable Long id, @Valid @RequestBody StatusForm form,
@@ -92,6 +98,7 @@ public class AnuncioGestaoController {
         return imoveis.alterarStatus(id, form, u);
     }
 
+    @Operation(summary = "Exclui um anúncio")
     @HasPermission({ Permissao.ANUNCIOS_DELETE })
     @DeleteMapping("/imoveis/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -100,6 +107,7 @@ public class AnuncioGestaoController {
     }
 
     /** Relatório de um anúncio (dono ou administrador). {@code dias}: 7, 30 ou 90. */
+    @Operation(summary = "Relatório de um anúncio (visitas, contatos, favoritos) em 7, 30 ou 90 dias")
     @HasPermission({ Permissao.ANUNCIOS_REPORT })
     @GetMapping("/imoveis/{id}/relatorio")
     public RelatorioAnuncio relatorio(@PathVariable Long id, @RequestParam(defaultValue = "30") int dias,
@@ -107,6 +115,7 @@ public class AnuncioGestaoController {
         return imoveis.relatorio(id, dias, u);
     }
 
+    @Operation(summary = "Estatísticas gerais dos anúncios")
     @HasPermission({ Permissao.ANUNCIOS_REPORT })
     @GetMapping("/anuncios/estatisticas")
     public EstatisticasAnuncios estatisticas(@AuthenticationPrincipal AuthUser u) {
@@ -114,12 +123,14 @@ public class AnuncioGestaoController {
     }
 
     /** Gráficos do painel: corretor vê só os próprios anúncios; administrador vê todos. {@code dias}: 7, 30 ou 90. */
+    @Operation(summary = "Dados dos gráficos do painel de anúncios em 7, 30 ou 90 dias")
     @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/anuncios/painel")
     public PainelAnuncios painel(@RequestParam(defaultValue = "30") int dias, @AuthenticationPrincipal AuthUser u) {
         return painel.painel(u.isAdmin() ? null : u.id(), dias);
     }
 
+    @Operation(summary = "Lista os contatos recebidos, opcionalmente por etapa")
     @HasPermission({ Permissao.CONTATOS_LIST })
     @GetMapping("/contatos")
     public PageResponse<ContatoDto> contatos(@RequestParam(defaultValue = "0") int page,
@@ -129,6 +140,7 @@ public class AnuncioGestaoController {
     }
 
     /** Quantos contatos há em cada etapa (para o filtro da página de contatos). */
+    @Operation(summary = "Quantos contatos há em cada etapa")
     @HasPermission({ Permissao.CONTATOS_LIST })
     @GetMapping("/contatos/etapas")
     public Map<EtapaContato, Long> contatosPorEtapa(@AuthenticationPrincipal AuthUser u) {
@@ -136,6 +148,7 @@ public class AnuncioGestaoController {
     }
 
     /** Muda a etapa e as anotações de um contato recebido. */
+    @Operation(summary = "Muda a etapa e as anotações de um contato")
     @HasPermission({ Permissao.CONTATOS_UPDATE })
     @PatchMapping("/contatos/{id}/etapa")
     public ContatoDto mudarEtapa(@PathVariable Long id, @Valid @RequestBody EtapaContatoForm form,
@@ -143,6 +156,7 @@ public class AnuncioGestaoController {
         return contatos.mudarEtapa(id, form, u);
     }
 
+    @Operation(summary = "Marca um contato como lido ou não lido")
     @HasPermission({ Permissao.CONTATOS_UPDATE })
     @PatchMapping("/contatos/{id}")
     public ContatoDto marcarLido(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean lido,

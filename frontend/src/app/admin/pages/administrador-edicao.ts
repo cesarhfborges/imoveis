@@ -20,7 +20,8 @@ import { TooltipModule } from 'primeng/tooltip';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
-import { DadosAdicionaisUsuario, Permissao, PermissaoHistorico, Perfil, TipoAnunciante, UFS, Usuario, UsuarioAdminForm } from '@/app/core/models/models';
+import { HistoricoUsuario } from '@/app/admin/components/historico-usuario';
+import { DadosAdicionaisUsuario, Permissao, Perfil, TipoAnunciante, UFS, Usuario, UsuarioAdminForm } from '@/app/core/models/models';
 import { GrupoPermissoes, SECOES_PERMISSOES, rotuloPermissao } from '@/app/core/models/permissoes';
 import { AdminService } from '@/app/core/services/conta.service';
 import { AuthService } from '@/app/core/services/auth.service';
@@ -47,6 +48,7 @@ const LISTA = '/admin/usuarios/administradores';
 @Component({
     selector: 'app-administrador-edicao-page',
     imports: [
+        HistoricoUsuario,
         DatePipe,
         FormsModule,
         ReactiveFormsModule,
@@ -96,6 +98,9 @@ const LISTA = '/admin/usuarios/administradores';
                             <i class="pi pi-shield mr-2" aria-hidden="true"></i>Permissões
                             <p-tag class="ml-2" [value]="resumoPermissoes()" [severity]="acessoTotal() ? 'success' : 'secondary'" />
                         </p-tab>
+                        @if (!novo()) {
+                            <p-tab value="historico"><i class="pi pi-history mr-2" aria-hidden="true"></i>Histórico</p-tab>
+                        }
                     </p-tablist>
                     <p-tabpanels>
                         <!-- ============================================ informações pessoais -->
@@ -330,7 +335,7 @@ const LISTA = '/admin/usuarios/administradores';
                                 <div class="adm-grupos">
                                     @for (g of secao.grupos; track g.id) {
                                         <!-- grupo sem <fieldset disabled>: ele desligaria também o botão de ajuda (tooltip) -->
-                                        <div class="card !mb-0 adm-grupo" [class.adm-grupo--travado]="acessoTotal() || somenteLeitura()" role="group" [attr.aria-label]="g.titulo">
+                                        <div class="adm-grupo" [class.adm-grupo--travado]="acessoTotal() || somenteLeitura()" role="group" [attr.aria-label]="g.titulo">
                                             <div class="adm-grupo__topo">
                                                 <p-checkbox
                                                     [binary]="true"
@@ -341,8 +346,11 @@ const LISTA = '/admin/usuarios/administradores';
                                                     [ngModelOptions]="{ standalone: true }"
                                                     [disabled]="acessoTotal() || somenteLeitura() || !podeGrupo(g)"
                                                 />
-                                                <label [for]="'grp-' + g.id" class="flex-1 min-w-0 flex items-center gap-2 font-semibold cursor-pointer"> <i [class]="'pi ' + g.icone + ' text-primary'" aria-hidden="true"></i>{{ g.titulo }} </label>
-                                                <span class="text-xs text-muted-color whitespace-nowrap">{{ contagem(g) }}</span>
+                                                <label [for]="'grp-' + g.id" class="adm-grupo__titulo">
+                                                    <i [class]="'pi ' + g.icone" aria-hidden="true"></i>
+                                                    <span>{{ g.titulo }}</span>
+                                                </label>
+                                                <span class="adm-grupo__contagem" [class.adm-grupo__contagem--cheia]="estadoGrupo(g) === 'todos'">{{ contagem(g) }}</span>
                                             </div>
                                             <ul class="adm-grupo__itens">
                                                 @for (i of g.itens; track i.permissao) {
@@ -355,7 +363,7 @@ const LISTA = '/admin/usuarios/administradores';
                                                             [ngModelOptions]="{ standalone: true }"
                                                             [disabled]="acessoTotal() || somenteLeitura() || !minhas().has(i.permissao)"
                                                         />
-                                                        <label [for]="'perm-' + i.permissao" class="flex-1 min-w-0 cursor-pointer">{{ i.rotulo }}</label>
+                                                        <label [for]="'perm-' + i.permissao" class="adm-item__rotulo">{{ i.rotulo }}</label>
                                                         <button
                                                             type="button"
                                                             class="adm-item__ajuda"
@@ -373,35 +381,19 @@ const LISTA = '/admin/usuarios/administradores';
                                     }
                                 </div>
                             }
+                        </p-tabpanel>
 
-                            @if (!novo()) {
-                                <section class="card !mt-6 !mb-0" aria-labelledby="adm-hist">
-                                    <h2 id="adm-hist" class="adm__titulo"><i class="pi pi-history" aria-hidden="true"></i>Histórico de permissões</h2>
-                                    @if (historico().length) {
-                                        <ol class="adm-hist">
-                                            @for (h of historico(); track h.id) {
-                                                <li>
-                                                    <div class="text-sm">
-                                                        <strong>{{ h.alteradoPorNome || 'Conta removida' }}</strong>
-                                                        <span class="text-muted-color"> · {{ h.em | date: 'dd/MM/yyyy HH:mm' }}</span>
-                                                    </div>
-                                                    <div class="flex flex-wrap gap-1 mt-1">
-                                                        @for (p of h.adicionadas; track p) {
-                                                            <p-tag severity="success" icon="pi pi-plus" [value]="rotulo(p)" />
-                                                        }
-                                                        @for (p of h.removidas; track p) {
-                                                            <p-tag severity="danger" icon="pi pi-minus" [value]="rotulo(p)" />
-                                                        }
-                                                    </div>
-                                                </li>
-                                            }
-                                        </ol>
-                                    } @else {
-                                        <p class="text-sm text-muted-color m-0">Nenhuma alteração registrada.</p>
+                        <!-- ============================================ histórico -->
+                        @if (!novo()) {
+                            <p-tabpanel value="historico">
+                                <section class="card !mb-0" aria-labelledby="adm-hist">
+                                    <h2 id="adm-hist" class="adm__titulo"><i class="pi pi-history" aria-hidden="true"></i>Histórico da conta</h2>
+                                    @if (atual(); as a) {
+                                        <app-historico-usuario [usuarioId]="a.id" [versao]="versaoHistorico()" />
                                     }
                                 </section>
-                            }
-                        </p-tabpanel>
+                            </p-tabpanel>
+                        }
                     </p-tabpanels>
                 </p-tabs>
             </form>
@@ -447,13 +439,54 @@ const LISTA = '/admin/usuarios/administradores';
         .adm-grupos {
             display: grid;
             gap: 1rem;
-            grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+            align-items: start;
         }
         .adm-grupo {
-            margin: 0;
             min-width: 0;
-            padding-block: 1rem;
+            padding: 1rem 1rem 0.625rem;
             border: 1px solid var(--p-content-border-color);
+            border-radius: var(--p-content-border-radius);
+            background: var(--p-content-background);
+        }
+        .adm-grupo__titulo {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            line-height: 1.3;
+            cursor: pointer;
+        }
+        .adm-grupo__titulo .pi {
+            flex: none;
+            color: var(--p-primary-color);
+        }
+        .adm-grupo__titulo span {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+        .adm-grupo__contagem {
+            flex: none;
+            padding: 0.125rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1.25rem;
+            white-space: nowrap;
+            color: var(--p-text-muted-color);
+            background: var(--p-content-hover-background);
+        }
+        .adm-grupo__contagem--cheia {
+            color: var(--p-primary-contrast-color);
+            background: var(--p-primary-color);
+        }
+        .adm-item__rotulo {
+            flex: 1 1 auto;
+            min-width: 0;
+            line-height: 1.3;
+            cursor: pointer;
         }
         .adm-grupo--travado .adm-grupo__topo,
         .adm-grupo--travado .adm-item > :not(.adm-item__ajuda) {
@@ -463,6 +496,7 @@ const LISTA = '/admin/usuarios/administradores';
             display: flex;
             align-items: center;
             gap: 0.625rem;
+            min-height: 3.25rem;
             padding-bottom: 0.75rem;
             margin-bottom: 0.5rem;
             border-bottom: 1px solid var(--p-content-border-color);
@@ -476,7 +510,8 @@ const LISTA = '/admin/usuarios/administradores';
             display: flex;
             align-items: center;
             gap: 0.625rem;
-            padding: 0.375rem 0;
+            min-height: 2.25rem;
+            padding: 0.25rem 0;
         }
         .adm-item__ajuda {
             display: inline-flex;
@@ -488,6 +523,7 @@ const LISTA = '/admin/usuarios/administradores';
             border: 0;
             background: transparent;
             color: var(--p-text-muted-color);
+            flex: none;
             cursor: help;
         }
         .adm-item__ajuda:hover,
@@ -498,14 +534,6 @@ const LISTA = '/admin/usuarios/administradores';
         .adm-item__ajuda:focus-visible {
             outline: 2px solid var(--p-primary-color);
             outline-offset: 1px;
-        }
-        .adm-hist {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 0.875rem;
         }
     `
 })
@@ -526,13 +554,14 @@ export class AdministradorEdicaoPage implements OnInit {
     readonly recorteFoto = RECORTES.fotoPerfil;
 
     novo = computed(() => !this.id());
-    aba = signal<'dados' | 'permissoes'>('dados');
+    aba = signal<'dados' | 'permissoes' | 'historico'>('dados');
     atual = signal<Usuario | null>(null);
     carregando = signal(false);
     salvando = signal(false);
     buscandoCep = signal(false);
     erroCarga = signal<string | null>(null);
-    historico = signal<PermissaoHistorico[]>([]);
+    /** Muda depois de salvar, para o histórico recarregar. */
+    versaoHistorico = signal(0);
     fotoUrl = signal<string | null>(null);
     souEu = computed(() => !!this.atual() && this.atual()!.id === this.meuId);
     private tentou = signal(false);
@@ -621,8 +650,9 @@ export class AdministradorEdicaoPage implements OnInit {
         this.carregar(id);
     }
 
-    private carregar(id: number) {
-        this.carregando.set(true);
+    /** @param silencioso recarga depois de salvar: sem o estado de carregamento, para a página não piscar */
+    private carregar(id: number, silencioso = false) {
+        if (!silencioso) this.carregando.set(true);
         this.admin.usuario(id).subscribe({
             next: (u) => {
                 this.carregando.set(false);
@@ -657,7 +687,7 @@ export class AdministradorEdicaoPage implements OnInit {
                 this.totalControle.setValue(gravadas.includes('ADMINISTRADOR'));
                 this.selecionadas.set(new Set(gravadas.filter((p) => p !== 'ADMINISTRADOR')));
                 this.aplicarTravas();
-                this.admin.historicoPermissoes(u.id).subscribe({ next: (h) => this.historico.set(h), error: () => this.historico.set([]) });
+                this.versaoHistorico.update((v) => v + 1);
             },
             error: (e) => {
                 this.carregando.set(false);
@@ -829,14 +859,17 @@ export class AdministradorEdicaoPage implements OnInit {
                 } catch (e) {
                     // a conta já foi salva: fica na página dela para tentar as permissões de novo
                     this.msg.add({ severity: 'error', summary: 'Permissões não salvas', detail: mensagemErro(e) });
-                    if (!u) void this.router.navigate([LISTA, salvo.id]);
-                    else this.carregar(salvo.id);
+                    if (!u) void this.router.navigate([LISTA, salvo.id], { replaceUrl: true });
+                    else this.carregar(salvo.id, true);
 
                     return;
                 }
             }
             this.msg.add({ severity: 'success', summary: 'Administrador salvo', detail: salvo?.nome ?? '' });
-            void this.router.navigateByUrl(LISTA);
+            // continua na edição: conta nova passa para a URL dela; a existente recarrega (form limpo e histórico novo)
+            this.tentou.set(false);
+            if (!u && salvo) void this.router.navigate([LISTA, salvo.id], { replaceUrl: true });
+            else if (salvo) this.carregar(salvo.id, true);
         } catch (e) {
             this.msg.add({ severity: 'error', summary: 'Não foi possível salvar', detail: mensagemErro(e) });
         } finally {

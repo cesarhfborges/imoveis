@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ExclusaoContaStatus;
 import br.com.chfb.imoveis.coreapi.entity.Configuracao;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
 import br.com.chfb.imoveis.coreapi.entity.SolicitacaoExclusao;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.coreapi.repository.SolicitacaoExclusaoRepository;
@@ -48,10 +49,12 @@ public class SolicitacaoExclusaoService {
     private final PasswordEncoder encoder;
     private final Notificador notificador;
     private final ExclusaoContaService exclusao;
+    private final AuditoriaUsuarioService auditoria;
 
     public SolicitacaoExclusaoService(SolicitacaoExclusaoRepository solicitacoes, UsuarioRepository usuarios,
             ConfiguracaoService configuracao, PasswordEncoder encoder, Notificador notificador,
-            ExclusaoContaService exclusao) {
+            ExclusaoContaService exclusao, AuditoriaUsuarioService auditoria) {
+        this.auditoria = auditoria;
         this.solicitacoes = solicitacoes;
         this.usuarios = usuarios;
         this.configuracao = configuracao;
@@ -99,6 +102,8 @@ public class SolicitacaoExclusaoService {
                 "Sua conta e seus dados serão apagados em " + DATA.format(s.getRemoverEm())
                         + ". Até lá você pode desistir em Meus dados.",
                 "pi-trash", "/conta/perfil", "EXCLUSAO_CONTA", s.getId()));
+        auditoria.registrar(u, auth, EventoConta.EXCLUSAO_SOLICITADA,
+                "Pediu a remoção da conta (agendada para " + DATA.format(s.getRemoverEm()) + ")", null);
         log.info("Usuário {} pediu a remoção da conta (agendada para {})", u.getId(), s.getRemoverEm());
         return status(u, s);
     }
@@ -113,6 +118,7 @@ public class SolicitacaoExclusaoService {
         notificador.notificar(new Notificador.Nova(u.getId(), "CONTA_REMOCAO", "Remoção da conta cancelada",
                 "Você desistiu de remover a conta. Nada foi apagado.", "pi-check-circle", "/conta/perfil",
                 "EXCLUSAO_CONTA", s.getId()));
+        auditoria.registrar(u, auth, EventoConta.EXCLUSAO_CANCELADA, "Desistiu da remoção da conta", null);
         log.info("Usuário {} desistiu da remoção da conta", u.getId());
         return status(u, null);
     }

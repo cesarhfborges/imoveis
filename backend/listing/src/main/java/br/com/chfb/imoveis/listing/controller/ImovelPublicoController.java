@@ -24,6 +24,7 @@ import br.com.chfb.imoveis.listing.service.ContatoService;
 import br.com.chfb.imoveis.listing.service.ImovelService;
 import br.com.chfb.imoveis.sharedkernel.dto.PageResponse;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 
 /**
@@ -45,42 +46,50 @@ public class ImovelPublicoController {
         this.contatos = contatos;
     }
 
+    @Operation(summary = "Busca anúncios publicados (paginado), com os mesmos filtros do site")
     @GetMapping
     public PageResponse<ImovelResumo> buscar(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.buscarPublico(filtro);
     }
 
+    @Operation(summary = "Anúncios em destaque")
     @GetMapping("/destaques")
     public List<ImovelResumo> destaques(@RequestParam(defaultValue = "8") int limite) {
         return imoveis.destaques(limite);
     }
 
+    @Operation(summary = "Opções disponíveis para os filtros da busca (cidades, bairros, tipos…)")
     @GetMapping("/opcoes")
     public OpcoesBusca opcoes() {
         return imoveis.opcoes();
     }
 
+    @Operation(summary = "Quantos anúncios há de cada tipo para os filtros informados")
     @GetMapping("/contagem-tipos")
     public List<ImovelService.ContagemTipo> contagemTipos(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.contagemPorTipo(filtro);
     }
 
+    @Operation(summary = "Anúncios com localização para exibir no mapa")
     @GetMapping("/mapa")
     public List<ImovelResumo> mapa(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.paraMapa(filtro);
     }
 
+    @Operation(summary = "Anúncios parecidos com o informado")
     @GetMapping("/{id}/similares")
     public List<ImovelResumo> similares(@PathVariable Long id) {
         return imoveis.similares(id, 4);
     }
 
+    @Operation(summary = "Dados completos de um anúncio publicado")
     @GetMapping("/{id}")
     public ImovelDetalhe detalhe(@PathVariable Long id, @AuthenticationPrincipal AuthUser usuario) {
         return imoveis.detalhePublico(id, usuario);
     }
 
     /** Telefone completo do anunciante (exige login quando o site está em MOSTRAR_APENAS_LOGADO). */
+    @Operation(summary = "Telefone completo do anunciante")
     @GetMapping("/{id}/telefone")
     public TelefoneAnunciante telefone(@PathVariable Long id, @AuthenticationPrincipal AuthUser usuario) {
         return new TelefoneAnunciante(imoveis.telefoneAnunciante(id, usuario));
@@ -89,6 +98,7 @@ public class ImovelPublicoController {
     public record TelefoneAnunciante(String telefone) {
     }
 
+    @Operation(summary = "Envia uma mensagem de contato ao anunciante")
     @PostMapping("/{id}/contato")
     @ResponseStatus(HttpStatus.CREATED)
     public ContatoDto contato(@PathVariable Long id, @Valid @RequestBody ContatoForm form,

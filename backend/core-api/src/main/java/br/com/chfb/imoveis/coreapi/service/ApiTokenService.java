@@ -17,7 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenCriado;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenDto;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenForm;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.Alteracao;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.DetalhesAuditoria;
 import br.com.chfb.imoveis.coreapi.entity.ApiToken;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.coreapi.repository.ApiTokenRepository;
 import br.com.chfb.imoveis.coreapi.repository.UsuarioRepository;
@@ -37,8 +40,10 @@ public class ApiTokenService {
     private final SecureRandom random = new SecureRandom();
     private final ApiTokenRepository tokens;
     private final UsuarioRepository usuarios;
+    private final AuditoriaUsuarioService auditoria;
 
-    public ApiTokenService(ApiTokenRepository tokens, UsuarioRepository usuarios) {
+    public ApiTokenService(ApiTokenRepository tokens, UsuarioRepository usuarios, AuditoriaUsuarioService auditoria) {
+        this.auditoria = auditoria;
         this.tokens = tokens;
         this.usuarios = usuarios;
     }
@@ -67,7 +72,14 @@ public class ApiTokenService {
         if (form.validadeDias() != null && form.validadeDias() > 0) {
             t.setExpiraEm(Instant.now().plus(Duration.ofDays(form.validadeDias())));
         }
-        return new ApiTokenCriado(ApiTokenDto.of(tokens.save(t)), valor);
+        ApiToken salvo = tokens.save(t);
+        auditoria.registrar(usuario, u, EventoConta.TOKEN_CRIADO, "Token da API \"" + salvo.getNome() + "\" criado",
+                DetalhesAuditoria.campos(List.of(new Alteracao("Nome", null, salvo.getNome()),
+                        new Alteracao("Perfil", null, salvo.getPerfil().name()),
+                        new Alteracao("Prefixo", null, salvo.getPrefixo() + "…"),
+                        new Alteracao("Validade", null, salvo.getExpiraEm() == null ? "Sem validade"
+                                : form.validadeDias() + " dias"))));
+        return new ApiTokenCriado(ApiTokenDto.of(salvo), valor);
     }
 
     @Transactional
@@ -76,7 +88,11 @@ public class ApiTokenService {
         if (!t.getUsuario().getId().equals(u.id())) {
             throw new ForbiddenException("Token de outro usuário");
         }
-        t.setRevogado(true);
+        if (!t.isRevogado()) {
+            t.setRevogado(true);
+            auditoria.registrar(t.getUsuario(), u, EventoConta.TOKEN_REVOGADO,
+                    "Token da API \"" + t.getNome() + "\" revogado", null);
+        }
     }
 
     /** Token válido: o usuário e, se o token for de ADMIN, as permissões efetivas do dono (lidas agora). */

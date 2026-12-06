@@ -616,13 +616,50 @@ export interface DadosAdicionaisUsuario {
     uf: string | null;
 }
 
-export interface PermissaoHistorico {
+/** O que aconteceu com a conta (espelha EventoConta do backend). */
+export type EventoConta =
+    | 'CRIACAO'
+    | 'EDICAO'
+    | 'SENHA_ALTERADA'
+    | 'SENHA_REDEFINIDA'
+    | 'SENHA_RECUPERADA'
+    | 'DESATIVACAO'
+    | 'REATIVACAO'
+    | 'BANIMENTO'
+    | 'TIPO_CONTA'
+    | 'PERMISSOES'
+    | 'TOKEN_CRIADO'
+    | 'TOKEN_REVOGADO'
+    | 'EXCLUSAO_SOLICITADA'
+    | 'EXCLUSAO_CANCELADA';
+
+/** De onde veio a alteração: painel (ADMIN), o próprio usuário, a moderação ou o sistema. */
+export type OrigemEvento = 'ADMIN' | 'PROPRIO' | 'MODERACAO' | 'SISTEMA';
+
+export interface AlteracaoCampo {
+    campo: string;
+    antes: string | null;
+    depois: string | null;
+}
+
+export interface DetalhesAuditoria {
+    alteracoes?: AlteracaoCampo[] | null;
+    adicionadas?: string[] | null;
+    removidas?: string[] | null;
+    observacao?: string | null;
+}
+
+/** Um evento do histórico da conta (auditoria). */
+export interface RegistroAuditoria {
     id: number;
     em: string;
-    alteradoPorId: number | null;
-    alteradoPorNome: string | null;
-    adicionadas: string[];
-    removidas: string[];
+    evento: EventoConta;
+    origem: OrigemEvento;
+    autorId: number | null;
+    autorNome: string | null;
+    resumo: string | null;
+    ip: string | null;
+    detalhes: DetalhesAuditoria | null;
 }
 
 export interface ApiToken {
@@ -683,6 +720,8 @@ export interface Configuracao {
     agendamentoVisita: boolean;
     /** Regra: avisos do navegador (Notification API) para as notificações em tempo real. */
     notificacoesNavegador: boolean;
+    /** Documentação da API aberta (Swagger) em /api/docs. */
+    documentacaoApi?: boolean;
     /** Layout padrão dos resultados da busca (o visitante pode trocar na própria busca). */
     layoutBusca: LayoutBusca;
     /** Aparência das faixas de topo da home e de /anunciar (nulo = padrão; ver TOPOS_PADRAO). */

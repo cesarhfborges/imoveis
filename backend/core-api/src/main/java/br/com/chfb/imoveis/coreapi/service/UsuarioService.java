@@ -43,9 +43,11 @@ import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
 import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 import br.com.chfb.imoveis.coreapi.service.AcessoUsuarios.Acao;
-import br.com.chfb.imoveis.coreapi.repository.PermissaoHistoricoRepository;
-import br.com.chfb.imoveis.coreapi.entity.PermissaoHistorico;
-import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissaoHistoricoDto;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.Alteracao;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.DetalhesAuditoria;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.RegistroAuditoriaDto;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
+import br.com.chfb.imoveis.coreapi.entity.OrigemEvento;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.DadosAdicionais;
 import br.com.chfb.imoveis.sharedkernel.util.Digitos;
 import br.com.chfb.imoveis.sharedkernel.util.DocumentoFiscal;
@@ -55,12 +57,12 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
-    private final PermissaoHistoricoRepository historico;
+    private final AuditoriaUsuarioService auditoria;
 
-    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, PermissaoHistoricoRepository historico) {
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, AuditoriaUsuarioService auditoria) {
         this.usuarios = usuarios;
         this.encoder = encoder;
-        this.historico = historico;
+        this.auditoria = auditoria;
     }
 
     // --------------------------------------------------------- AnuncianteProvider
@@ -108,6 +110,8 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setAtivo(false);
         u.setBanidoEm(java.time.Instant.now());
         u.setBanidoMotivo(motivo == null ? null : motivo.length() > 300 ? motivo.substring(0, 300) : motivo);
+        auditoria.registrarSistema(u, OrigemEvento.MODERACAO, EventoConta.BANIMENTO, "Conta banida pela moderação",
+                motivo == null || motivo.isBlank() ? null : DetalhesAuditoria.nota(u.getBanidoMotivo()));
         return true;
     }
 
@@ -121,6 +125,8 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setAtivo(true);
         u.setBanidoEm(null);
         u.setBanidoMotivo(null);
+        auditoria.registrarSistema(u, OrigemEvento.MODERACAO, EventoConta.REATIVACAO,
+                "Banimento desfeito pela moderação (julgamento reaberto)", null);
         return true;
     }
 
@@ -150,12 +156,16 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setCreci(creci);
         // conta de anunciante (corretor/imobiliária) e de cliente são separadas
         u.setPapeis(EnumSet.of(tipo == Perfil.CORRETOR ? Perfil.CORRETOR : Perfil.CLIENTE));
-        return usuarios.save(u);
+        Usuario salvo = usuarios.save(u);
+        auditoria.registrarProprio(salvo, EventoConta.CRIACAO,
+                "Cadastro pelo site como " + AuditoriaUsuarioService.tipoConta(salvo).toLowerCase(Locale.ROOT), null);
+        return salvo;
     }
 
     @Transactional
     public UsuarioDto atualizarPerfil(AuthUser auth, PerfilForm form) {
         Usuario u = obter(auth.id());
+        Map<String, String> antes = AuditoriaUsuarioService.retrato(u);
         u.setNome(form.nome().trim());
         u.setTelefone(vazioNulo(form.telefone()));
         u.setFotoUrl(vazioNulo(form.fotoUrl()));
@@ -198,6 +208,7 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
             aplicarCpfCliente(u, form.documento());
             u.setPerfilPublico(false);
         }
+        registrarEdicao(u, auth, antes);
         return UsuarioDto.of(u);
     }
 
@@ -285,6 +296,7 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
             throw new BusinessException(400, "Senha atual incorreta");
         }
         u.setSenhaHash(encoder.encode(form.novaSenha()));
+        auditoria.registrar(u, auth, EventoConta.SENHA_ALTERADA, "Senha alterada pelo próprio usuário", null);
     }
 
     // ------------------------------------------------------------------ admin
@@ -331,7 +343,7 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
 
     /** Conta criada aqui nasce sem permissões: quem tem ADMINS_PERMISSIONS concede depois. */
     @Transactional
-    public UsuarioDto criarPeloAdmin(UsuarioAdminForm form, Set<Permissao> ator) {
+    public UsuarioDto criarPeloAdmin(UsuarioAdminForm form, AuthUser admin, Set<Permissao> ator) {
         AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(form.papeis()), Acao.CREATE);
         if (form.senha() == null || form.senha().isBlank()) {
             throw new BusinessException("Informe uma senha inicial");
@@ -343,7 +355,10 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         Usuario u = new Usuario();
         u.setSenhaHash(encoder.encode(form.senha()));
         aplicarAdmin(u, form, email);
-        return UsuarioDto.of(usuarios.save(u));
+        Usuario salvo = usuarios.save(u);
+        auditoria.registrar(salvo, admin, EventoConta.CRIACAO, "Conta de " + AuditoriaUsuarioService.tipoConta(salvo)
+                .toLowerCase(Locale.ROOT) + " criada pela administração", null);
+        return UsuarioDto.of(salvo);
     }
 
     @Transactional
@@ -383,13 +398,21 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         if (deixaDeSerAdmin || !form.ativo()) {
             garantirOutroAdministrador(u);
         }
+        Map<String, String> antes = AuditoriaUsuarioService.retrato(u);
+        boolean estavaAtivo = u.isAtivo();
         aplicarAdmin(u, form, email);
+        registrarEdicao(u, admin, antes);
         if (deixaDeSerAdmin && !u.getPermissoes().isEmpty()) {
-            registrarHistorico(u, admin, EnumSet.noneOf(Permissao.class), EnumSet.copyOf(u.getPermissoes()));
+            registrarPermissoes(u, admin, EnumSet.noneOf(Permissao.class), EnumSet.copyOf(u.getPermissoes()));
             u.getPermissoes().clear();
         }
         if (trocaSenha) {
             u.setSenhaHash(encoder.encode(form.senha()));
+            auditoria.registrar(u, admin, EventoConta.SENHA_REDEFINIDA, "Senha redefinida pela administração", null);
+        }
+        if (estavaAtivo != u.isAtivo()) {
+            auditoria.registrar(u, admin, u.isAtivo() ? EventoConta.REATIVACAO : EventoConta.DESATIVACAO,
+                    u.isAtivo() ? "Conta reativada pela administração" : "Conta desativada pela administração", null);
         }
         return UsuarioDto.of(u);
     }
@@ -427,7 +450,10 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.DISABLE);
         AcessoUsuarios.exigirSobre(ator, u);
         garantirOutroAdministrador(u);
-        u.setAtivo(false);
+        if (u.isAtivo()) {
+            u.setAtivo(false);
+            auditoria.registrar(u, admin, EventoConta.DESATIVACAO, "Conta desativada pela administração", null);
+        }
     }
 
     /** Confere a exclusão definitiva (LGPD) antes de o ExclusaoContaService apagar a conta. */
@@ -450,17 +476,19 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         if (d.saem().contains(Permissao.ADMINISTRADOR) && !d.resultado().contains(Permissao.ADMINISTRADOR)) {
             garantirOutroAdministrador(u);
         }
-        registrarHistorico(u, admin, d.entram(), d.saem());
+        registrarPermissoes(u, admin, d.entram(), d.saem());
         u.getPermissoes().clear();
         u.getPermissoes().addAll(d.resultado());
         return UsuarioDto.of(u);
     }
 
+    /** Histórico da conta (auditoria): quem pode ver a conta vê o histórico dela. */
     @Transactional(readOnly = true)
-    public List<PermissaoHistoricoDto> historicoPermissoes(Long id, Set<Permissao> ator) {
+    public PageResponse<RegistroAuditoriaDto> historico(Long id, EventoConta evento, int page, int size,
+            Set<Permissao> ator) {
         Usuario u = obter(id);
         AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.LIST);
-        return historico.findTop50ByUsuarioIdOrderByCriadoEmDescIdDesc(id).stream().map(PermissaoHistoricoDto::of).toList();
+        return auditoria.listar(id, evento, page, size);
     }
 
     /** Nunca deixar o site sem nenhum ADMINISTRADOR ativo (ninguém mais conseguiria conceder permissões). */
@@ -473,14 +501,32 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         }
     }
 
-    private void registrarHistorico(Usuario u, AuthUser admin, Set<Permissao> entram, Set<Permissao> saem) {
-        PermissaoHistorico h = new PermissaoHistorico();
-        h.setUsuarioId(u.getId());
-        h.setAlteradoPorId(admin.id());
-        h.setAlteradoPorNome(admin.nome());
-        h.setAdicionadas(entram.isEmpty() ? null : entram.stream().map(Enum::name).collect(Collectors.joining(",")));
-        h.setRemovidas(saem.isEmpty() ? null : saem.stream().map(Enum::name).collect(Collectors.joining(",")));
-        historico.save(h);
+    private void registrarPermissoes(Usuario u, AuthUser admin, Set<Permissao> entram, Set<Permissao> saem) {
+        List<String> partes = new ArrayList<>();
+        if (!entram.isEmpty()) {
+            partes.add(entram.size() + (entram.size() == 1 ? " concedida" : " concedidas"));
+        }
+        if (!saem.isEmpty()) {
+            partes.add(saem.size() + (saem.size() == 1 ? " retirada" : " retiradas"));
+        }
+        auditoria.registrar(u, admin, EventoConta.PERMISSOES, "Permissões: " + String.join(", ", partes),
+                DetalhesAuditoria.permissoes(entram, saem));
+    }
+
+    /** Uma entrada para os dados alterados e outra, à parte, se o tipo de conta mudou. */
+    private void registrarEdicao(Usuario u, AuthUser autor, Map<String, String> antes) {
+        List<Alteracao> mudou = AuditoriaUsuarioService.diferencas(antes, AuditoriaUsuarioService.retrato(u));
+        List<Alteracao> tipo = mudou.stream().filter(a -> a.campo().equals("Tipo de conta")).toList();
+        List<Alteracao> dados = mudou.stream().filter(a -> !a.campo().equals("Tipo de conta")).toList();
+        if (!tipo.isEmpty()) {
+            Alteracao t = tipo.get(0);
+            auditoria.registrar(u, autor, EventoConta.TIPO_CONTA, "Tipo de conta: " + t.antes() + " → " + t.depois(),
+                    DetalhesAuditoria.campos(tipo));
+        }
+        if (!dados.isEmpty()) {
+            auditoria.registrar(u, autor, EventoConta.EDICAO, AuditoriaUsuarioService.resumoEdicao(dados),
+                    DetalhesAuditoria.campos(dados));
+        }
     }
 
     private void aplicarAdmin(Usuario u, UsuarioAdminForm f, String email) {

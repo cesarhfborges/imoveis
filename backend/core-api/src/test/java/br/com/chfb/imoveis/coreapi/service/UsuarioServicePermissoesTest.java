@@ -3,6 +3,10 @@ package br.com.chfb.imoveis.coreapi.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,9 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.UsuarioAdminForm;
-import br.com.chfb.imoveis.coreapi.entity.PermissaoHistorico;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
-import br.com.chfb.imoveis.coreapi.repository.PermissaoHistoricoRepository;
 import br.com.chfb.imoveis.coreapi.repository.UsuarioRepository;
 import br.com.chfb.imoveis.sharedkernel.exception.BusinessException;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
@@ -29,9 +32,9 @@ import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 class UsuarioServicePermissoesTest {
 
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final PermissaoHistoricoRepository historico = mock(PermissaoHistoricoRepository.class);
+    private final AuditoriaUsuarioService auditoria = mock(AuditoriaUsuarioService.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final UsuarioService service = new UsuarioService(usuarios, encoder, historico);
+    private final UsuarioService service = new UsuarioService(usuarios, encoder, auditoria);
     private final AuthUser eu = new AuthUser(1L, "Eu", "eu@ex.com", Perfil.ADMIN, AuthUser.VIA_SESSION);
     private static final Set<Permissao> MASTER = Permissao.efetivas(Set.of(Permissao.ADMINISTRADOR));
 
@@ -90,7 +93,37 @@ class UsuarioServicePermissoesTest {
         when(usuarios.findById(2L)).thenReturn(Optional.of(outro));
         service.atualizarPermissoes(2L, Set.of(Permissao.CLIENTES_LIST, Permissao.ANUNCIOS_LIST), eu, MASTER);
         assertEquals(EnumSet.of(Permissao.CLIENTES_LIST, Permissao.ANUNCIOS_LIST), outro.getPermissoes());
-        verify(historico).save(any(PermissaoHistorico.class));
+        verify(auditoria).registrar(eq(outro), eq(eu), eq(EventoConta.PERMISSOES), eq("Permissões: 1 concedida"),
+                argThat(d -> d.adicionadas().equals(java.util.List.of("ANUNCIOS_LIST")) && d.removidas().isEmpty()));
+    }
+
+    @Test
+    void edicaoPeloAdminRegistraOsCamposAlteradosESenhaESituacao() {
+        Usuario cliente = cliente(5L);
+        when(encoder.encode("novaSenha123")).thenReturn("hash");
+        UsuarioAdminForm f = new UsuarioAdminForm("Novo Nome", cliente.getEmail(), "61999990000", null,
+                Set.of(Perfil.CLIENTE), false, "novaSenha123", null, null, null);
+        service.atualizarPeloAdmin(5L, f, eu, MASTER);
+        verify(auditoria).registrar(eq(cliente), eq(eu), eq(EventoConta.EDICAO), eq("Alterou Nome e Telefone"),
+                argThat(d -> d.alteracoes().size() == 2 && d.alteracoes().get(0).antes().equals("Cliente")
+                        && d.alteracoes().get(0).depois().equals("Novo Nome")));
+        verify(auditoria).registrar(eq(cliente), eq(eu), eq(EventoConta.SENHA_REDEFINIDA), anyString(), isNull());
+        verify(auditoria).registrar(eq(cliente), eq(eu), eq(EventoConta.DESATIVACAO), anyString(), isNull());
+    }
+
+    @Test
+    void salvarSemMudarNadaNaoRegistraEdicao() {
+        Usuario cliente = cliente(5L);
+        service.atualizarPeloAdmin(5L, form(cliente, Set.of(Perfil.CLIENTE), true, null), eu, MASTER);
+        verify(auditoria, never()).registrar(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void desativarRegistraNoHistoricoSoUmaVez() {
+        Usuario cliente = cliente(5L);
+        service.excluir(5L, eu, MASTER);
+        service.excluir(5L, eu, MASTER);
+        verify(auditoria).registrar(eq(cliente), eq(eu), eq(EventoConta.DESATIVACAO), anyString(), isNull());
     }
 
     private Usuario cliente(Long id) {

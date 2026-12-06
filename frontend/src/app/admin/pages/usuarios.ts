@@ -29,6 +29,7 @@ import { PageHeader } from '@/app/shared/components/page-header';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
 import { Teclado } from '@/app/shared/directives/teclado';
+import { HistoricoUsuario } from '@/app/admin/components/historico-usuario';
 
 /** Textos de cada tela de pessoas da administração. */
 const TELAS: Record<TipoConta, { titulo: string; subtitulo: string; novo: string; singular: string; busca: string }> = {
@@ -66,7 +67,7 @@ const PREFIXO: Record<TipoConta, string> = { CLIENTE: 'CLIENTES', ANUNCIANTE: 'A
  */
 @Component({
     selector: 'app-usuarios-page',
-    imports: [Teclado, 
+    imports: [Teclado, HistoricoUsuario, 
         DatePipe,
         ReactiveFormsModule,
         TableModule,
@@ -147,6 +148,9 @@ const PREFIXO: Record<TipoConta, string> = { CLIENTE: 'CLIENTES', ANUNCIANTE: 'A
                                     [pTooltip]="pode().editar ? 'Editar cadastro' : 'Abrir cadastro'"
                                     tooltipPosition="top"
                                 />
+                            }
+                            @if (pode().abrir) {
+                                <p-button icon="pi pi-history" [text]="true" [rounded]="true" (onClick)="historicoDe.set(u)" [ariaLabel]="'Histórico de ' + u.nome" pTooltip="Histórico da conta" tooltipPosition="top" />
                             }
                             @if (pode().desativar && u.ativo && u.id !== meuId) {
                                 <p-button icon="pi pi-ban" severity="danger" [text]="true" [rounded]="true" (onClick)="desativar(u)" [ariaLabel]="'Desativar ' + u.nome" pTooltip="Desativar conta (bloqueia o acesso)" tooltipPosition="top" />
@@ -253,6 +257,13 @@ const PREFIXO: Record<TipoConta, string> = { CLIENTE: 'CLIENTES', ANUNCIANTE: 'A
             </ng-template>
         </p-dialog>
 
+        <!-- Histórico da conta (auditoria) -->
+        <p-dialog [blockScroll]="true" [visible]="!!historicoDe()" (visibleChange)="!$event && historicoDe.set(null)" [modal]="true" [header]="'Histórico: ' + (historicoDe()?.nome ?? '')" [style]="{ width: '64rem' }" [breakpoints]="{ '1199px': '90vw', '575px': '98vw' }">
+            @if (historicoDe(); as h) {
+                <app-historico-usuario [usuarioId]="h.id" />
+            }
+        </p-dialog>
+
         <p-dialog [blockScroll]="true" [visible]="!!excluindo()" (visibleChange)="!$event && fecharExclusao()" [modal]="true" header="Excluir usuário definitivamente" [style]="{ width: '34rem' }" [breakpoints]="{ '575px': '95vw' }">
             @if (excluindo(); as u) {
                 <div class="flex flex-col gap-4">
@@ -312,6 +323,8 @@ export class UsuariosPage {
     salvando = signal(false);
     /** Usuário na confirmação de exclusão definitiva (LGPD). */
     excluindo = signal<Usuario | null>(null);
+    /** Conta com o histórico (auditoria) aberto. */
+    historicoDe = signal<Usuario | null>(null);
     confirmacaoExclusao = signal('');
     apagando = signal(false);
     /** Só libera o botão com o e-mail digitado igual ao da conta. */

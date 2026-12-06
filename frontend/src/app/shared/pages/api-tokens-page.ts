@@ -13,6 +13,7 @@ import { ApiToken, Perfil, perfilLabel } from '@/app/core/models/models';
 import { ContaService } from '@/app/core/services/conta.service';
 import { AuthService } from '@/app/core/services/auth.service';
 import { ConfigService } from '@/app/core/services/config.service';
+import { DemoModeService } from '@/app/core/interceptors/demo.interceptor';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { PageHeader } from '@/app/shared/components/page-header';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
@@ -53,7 +54,14 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
             </form>
 
             <div class="card col-span-12 lg:col-span-7 m-0">
-                <h2 class="text-lg font-semibold mt-0">Como usar</h2>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 class="text-lg font-semibold m-0">Como usar</h2>
+                    @if (documentacao()) {
+                        <a href="/api/docs" target="_blank" rel="noopener" class="p-button p-button-outlined p-button-sm no-underline">
+                            <i class="pi pi-book mr-2" aria-hidden="true"></i>Documentação da API<span class="sr-only"> (abre em nova aba)</span>
+                        </a>
+                    }
+                </div>
                 <pre class="bg-surface-100 dark:bg-surface-800 p-3 rounded-border text-sm overflow-x-auto"><code>curl -H "Authorization: Bearer imv_..." \\
   "{{ origem }}/api/v1/imoveis?finalidade=VENDA&amp;cidade=Brasília"</code></pre>
                 <ul class="text-sm text-muted-color pl-4 leading-7">
@@ -102,6 +110,10 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
 })
 export class ApiTokensPage {
     private conta = inject(ContaService);
+    private config = inject(ConfigService);
+    private demo = inject(DemoModeService);
+    /** Swagger em /api/docs: regra ligada e com backend de verdade (o modo demonstração não tem). */
+    readonly documentacao = computed(() => this.config.config().documentacaoApi !== false && !this.demo.ativo());
     private auth = inject(AuthService);
     private msg = inject(MessageService);
     private confirm = inject(ConfirmationService);

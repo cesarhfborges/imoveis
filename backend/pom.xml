@@ -32,6 +32,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- spring-boot:run só no core-api (permite "mvn -pl core-api -am spring-boot:run") -->
         <spring-boot.run.skip>true</spring-boot.run.skip>
+        <!-- documentação da API aberta (Swagger / OpenAPI): springdoc 3.x é a linha do Spring Boot 4 -->
+        <springdoc.version>3.2.0</springdoc.version>
+        <swagger-annotations.version>2.2.55</swagger-annotations.version>
     </properties>
 
     <dependencyManagement>
@@ -55,6 +58,16 @@
                 <groupId>br.com.chfb</groupId>
                 <artifactId>moderation</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>${swagger-annotations.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

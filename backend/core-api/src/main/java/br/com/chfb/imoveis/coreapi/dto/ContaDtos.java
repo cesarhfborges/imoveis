@@ -2,11 +2,13 @@ package br.com.chfb.imoveis.coreapi.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
 import br.com.chfb.imoveis.coreapi.entity.ApiToken;
-import br.com.chfb.imoveis.coreapi.entity.PermissaoHistorico;
+import br.com.chfb.imoveis.coreapi.entity.EventoConta;
+import br.com.chfb.imoveis.coreapi.entity.OrigemEvento;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
 import br.com.chfb.imoveis.sharedkernel.security.Permissao;
@@ -117,17 +119,31 @@ public final class ContaDtos {
     public record PermissoesForm(@NotNull Set<Permissao> permissoes) {
     }
 
-    public record PermissaoHistoricoDto(Long id, Instant em, Long alteradoPorId, String alteradoPorNome,
-            List<String> adicionadas, List<String> removidas) {
+    /** Detalhes de um evento da auditoria (gravados em JSON). Listas vazias e nulos são omitidos na tela. */
+    public record DetalhesAuditoria(List<Alteracao> alteracoes, List<String> adicionadas, List<String> removidas,
+            String observacao) {
 
-        public static PermissaoHistoricoDto of(PermissaoHistorico h) {
-            return new PermissaoHistoricoDto(h.getId(), h.getCriadoEm(), h.getAlteradoPorId(), h.getAlteradoPorNome(),
-                    lista(h.getAdicionadas()), lista(h.getRemovidas()));
+        public static DetalhesAuditoria campos(List<Alteracao> alteracoes) {
+            return new DetalhesAuditoria(alteracoes, null, null, null);
         }
 
-        private static List<String> lista(String s) {
-            return s == null || s.isBlank() ? List.of() : List.of(s.split(","));
+        public static DetalhesAuditoria permissoes(Collection<Permissao> entram, Collection<Permissao> saem) {
+            return new DetalhesAuditoria(null, entram.stream().map(Enum::name).sorted().toList(),
+                    saem.stream().map(Enum::name).sorted().toList(), null);
         }
+
+        public static DetalhesAuditoria nota(String observacao) {
+            return new DetalhesAuditoria(null, null, null, observacao);
+        }
+    }
+
+    /** Um campo alterado: rótulo (como aparece na tela), valor antes e depois (nulo = vazio). */
+    public record Alteracao(String campo, String antes, String depois) {
+    }
+
+    /** Um evento da conta, como aparece na tabela do histórico. */
+    public record RegistroAuditoriaDto(Long id, Instant em, EventoConta evento, OrigemEvento origem, Long autorId,
+            String autorNome, String resumo, String ip, DetalhesAuditoria detalhes) {
     }
 
     /**

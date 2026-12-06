@@ -47,7 +47,8 @@ java -jar core-api/target/imoveis.war   # também roda sozinho (Tomcat embutido)
 
 Para Tomcat externo: copie `imoveis.war` para `webapps/`. O `META-INF/context.xml` define o cookie de sessão como `SameSite=Strict`.
 
-Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIGINS` (origens do front, separadas por vírgula), `APP_API_CORS_ORIGINS`, `APP_UPLOADS_DIR`, `APP_ADMIN_EMAIL` + `APP_ADMIN_SENHA` (cria o primeiro administrador).
+Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIGINS` (origens do front, separadas por vírgula), `APP_API_CORS_ORIGINS`, `APP_UPLOADS_DIR`, `APP_ADMIN_EMAIL` + `APP_ADMIN_SENHA` (cria o primeiro administrador), `APP_API_DOCS_ADMIN` (mostra as rotas de
+administração no Swagger; padrão `false`).
 
 ## Segurança
 
@@ -89,7 +90,29 @@ Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIG
   senha → `_PASS`, situação → `_DISABLE`, exclusão LGPD → `_DELETE`.
 - Travas: ninguém altera as **próprias** permissões; só se concede ou retira o que se tem (`ADMINISTRADOR`, só quem é
   `ADMINISTRADOR`); só se edita/troca a senha/desativa/exclui um administrador que não tenha permissões a mais que
-  você; nunca fica sem nenhum `ADMINISTRADOR` ativo. Toda mudança vai para `permissao_historico`.
+  você; nunca fica sem nenhum `ADMINISTRADOR` ativo. Toda mudança vai para a auditoria da conta (abaixo).
+
+### Auditoria das contas (histórico)
+- Tabela `usuario_auditoria` (V51, substituiu `permissao_historico`): cada evento da conta com autor, origem
+  (`ADMIN`, `PROPRIO`, `MODERACAO`, `SISTEMA`), IP, resumo e detalhes em JSON (campos com antes/depois, permissões
+  concedidas/retiradas, observação). Senhas nunca entram, só o fato de terem sido trocadas.
+- Eventos (`EventoConta`): cadastro, edição (pelo admin ou em Meus dados), senha alterada (pelo próprio), senha
+  redefinida (pelo admin), senha recuperada (reservado: o site ainda não tem "esqueci minha senha"), desativação,
+  reativação, banimento (moderação), tipo de conta, permissões, token criado/revogado, remoção pedida/cancelada.
+- Gravado por `AuditoriaUsuarioService` na mesma transação da alteração. **Mudou algo da conta em código novo?
+  registre o evento.** Quem pode ver a conta (`<TIPO>_LIST`) vê o histórico dela.
+
+## Documentação da API (Swagger)
+- `/api/docs` (Swagger UI) e `/api/docs/openapi.json` (springdoc 3). Fora de `/api/v1`, então abre sem token; o
+  "Authorize" pede o token `imv_…` para testar as chamadas.
+- Só a API aberta (`/api/v1/**`); a `/app/**` é do front e não entra. Operações agrupadas por recurso (Imóveis,
+  Contato com o anunciante, Anúncios, Contatos recebidos, Relatórios e estatísticas) em `OpenApiConfig`.
+- Definições: **Corretores e imobiliárias** (consulta + `/api/v1/corretor/**`, sempre) e **Administração**
+  (`/api/v1/admin/**`, com a permissão de cada operação), esta só com `APP_API_DOCS_ADMIN=true` (padrão `false` em
+  produção, ligada no perfil dev).
+- Liga/desliga em `/admin/configuracoes` > Regras > Integrações (`documentacao_api`, V50): desligada, `/api/docs/**`
+  responde 404 (`DocumentacaoApiFilter`); a API continua funcionando.
+- Endpoint novo da API aberta: dê um `@Operation(summary = "…")` em português; o grupo vem do caminho.
 - Avisos de moderação vão só para quem tem `DENUNCIAS_LIST` (ou `ADMINISTRADOR`).
 
 ## Principais rotas
@@ -106,7 +129,7 @@ Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIG
 | as mesmas rotas em `/app/admin/...` | admin (todos os anúncios) |
 | `GET /app/public/financeiras` (ativas), `GET/POST /app/admin/financeiras`, `PUT/DELETE /app/admin/financeiras/{id}` — bancos e regras da simulação; no `ImovelForm`, `financeirasTodas` + `financeiras` (ids) valem quando `aceitaFinanciamento`; o `ImovelDetalhe` traz `financeiras` (ativas, só venda) para o botão de simular | público / admin |
 | `GET /app/conta/painel` (painel do cliente: contatos enviados, atividade por mês, recomendados, vistos, novidades, quedas de preço, favoritos financiáveis), `GET /app/conta/favoritos/quedas`, `GET /app/conta/favoritos/comparar?ids=1,2,3` (detalhes de até 4 favoritos do próprio usuário, sem contar visita) | logado |
-| `GET /app/admin/dashboard?dias=` (inclui novos cadastros por dia), `GET/POST/PUT/DELETE /app/admin/usuarios` (DELETE só desativa; `GET ?tipo=CLIENTE\|ANUNCIANTE\|ADMIN` lista um tipo de conta, cada conta em uma só lista — usado pelas três telas de pessoas do front), `DELETE /app/admin/usuarios/{id}/definitivo` (exclusão LGPD: apaga a conta e os dados), `PUT /app/admin/usuarios/{id}/permissoes` (`{permissoes: [...]}`, substitui todas), `GET /app/admin/usuarios/{id}/permissoes/historico`; o `UsuarioAdminForm` aceita `adicionais` (foto, cargo, WhatsApp, e-mail de contato, observações e endereço; ausente não mexe) | admin |
+| `GET /app/admin/dashboard?dias=` (inclui novos cadastros por dia), `GET/POST/PUT/DELETE /app/admin/usuarios` (DELETE só desativa; `GET ?tipo=CLIENTE\|ANUNCIANTE\|ADMIN` lista um tipo de conta, cada conta em uma só lista — usado pelas três telas de pessoas do front), `DELETE /app/admin/usuarios/{id}/definitivo` (exclusão LGPD: apaga a conta e os dados), `PUT /app/admin/usuarios/{id}/permissoes` (`{permissoes: [...]}`, substitui todas), `GET /app/admin/usuarios/{id}/historico?evento=&page=&size=` (auditoria da conta, paginada); o `UsuarioAdminForm` aceita `adicionais` (foto, cargo, WhatsApp, e-mail de contato, observações e endereço; ausente não mexe) | admin |
 | `GET /app/public/configuracao`, `PUT /app/admin/configuracao` | público / admin |
 | `GET /app/public/documentos`, `GET /app/public/documentos/{slug}`, `GET /app/public/documentos/cadastro?perfil=` — termos de uso, privacidade (LGPD), código de conduta… | público |
 | `GET /app/conta/documentos/pendentes`, `POST /app/conta/documentos/aceites` — aceite obrigatório de quem já tem conta (registra versão, data e IP) | logado |

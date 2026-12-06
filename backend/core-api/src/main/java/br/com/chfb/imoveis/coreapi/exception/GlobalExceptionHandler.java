@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springdoc.api.OpenApiResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -64,8 +65,9 @@ public class GlobalExceptionHandler {
                 .body(ApiError.of(403, "Forbidden", "Seu perfil não tem acesso a este recurso.", req.getRequestURI()));
     }
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    ResponseEntity<ApiError> naoEncontrado(NoResourceFoundException ex, HttpServletRequest req) {
+    /** Inclui grupo inexistente da documentação da API (ex.: "administracao" desligado em produção). */
+    @ExceptionHandler({ NoResourceFoundException.class, OpenApiResourceNotFoundException.class })
+    ResponseEntity<ApiError> naoEncontrado(Exception ex, HttpServletRequest req) {
         return ResponseEntity.status(404).body(ApiError.of(404, "Not Found", "Recurso não encontrado", req.getRequestURI()));
     }
 

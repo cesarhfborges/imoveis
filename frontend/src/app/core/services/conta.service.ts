@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente, Permissao, PermissaoHistorico } from '@/app/core/models/models';
+import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente, Permissao, EventoConta, RegistroAuditoria } from '@/app/core/models/models';
 
 /** Dados da própria conta, favoritos e tokens de API. */
 @Injectable({ providedIn: 'root' })
@@ -132,8 +132,12 @@ export class AdminService {
         return this.api.put(`/app/admin/usuarios/${id}/permissoes`, { permissoes });
     }
 
-    historicoPermissoes(id: number): Observable<PermissaoHistorico[]> {
-        return this.api.get(`/app/admin/usuarios/${id}/permissoes/historico`);
+    /** Histórico da conta (auditoria), do mais novo ao mais antigo. */
+    historicoUsuario(id: number, page = 0, size = 10, evento?: EventoConta | null): Observable<PageResponse<RegistroAuditoria>> {
+        const params: Record<string, string | number> = { page, size };
+        if (evento) params['evento'] = evento;
+
+        return this.api.get(`/app/admin/usuarios/${id}/historico`, params);
     }
 
     criarUsuario(form: UsuarioAdminForm): Observable<Usuario> {

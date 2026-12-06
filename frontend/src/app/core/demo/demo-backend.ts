@@ -1,5 +1,5 @@
 import { HttpParams, HttpRequest } from '@angular/common/http';
-import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, TipoConta, pendenciasPerfilPublico, tipoConta, tipoLabel } from '@/app/core/models/models';
+import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, TipoConta, AlteracaoCampo, DetalhesAuditoria, EventoConta, OrigemEvento, pendenciasPerfilPublico, tipoConta, tipoLabel } from '@/app/core/models/models';
 import { DocumentosDemo } from './demo-documentos';
 import { AcaoPessoa, mensagemPessoa, permissaoPessoa, permissoesDaRota } from './demo-permissoes';
 import { Permissao, permissoesEfetivas } from '@/app/core/models/permissoes';
@@ -36,6 +36,61 @@ function papeisDoAdmin(papeis: Perfil[] | undefined): Perfil[] {
     if (s.has('CORRETOR')) s.delete('CLIENTE');
     else s.add('CLIENTE');
     return Array.from(s);
+}
+
+/** Campos do cadastro que entram na auditoria (espelha AuditoriaUsuarioService.retrato). */
+function retratoConta(u: DemoUsuario): Record<string, string | null> {
+    const t = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v));
+    const tipo = u.papeis.includes('ADMIN') ? 'Administrador' : u.papeis.includes('CORRETOR') ? 'Anunciante' : 'Cliente';
+    const x = u as DemoUsuario & Record<string, unknown>;
+
+    return {
+        Nome: t(u.nome),
+        'E-mail de acesso': t(u.email),
+        'Tipo de conta': tipo,
+        Telefone: t(u.telefone),
+        'CPF/CNPJ': t(u.documento),
+        'Tipo de anunciante': t(u.tipoAnunciante),
+        'Razão social': t(x['razaoSocial']),
+        CRECI: t(u.creci),
+        'UF do CRECI': t(x['creciUf']),
+        Cargo: t(u.cargo),
+        WhatsApp: t(x['whatsapp']),
+        'E-mail de contato': t(x['emailContato']),
+        Site: t(x['site']),
+        Instagram: t(x['instagram']),
+        Facebook: t(x['facebook']),
+        Sobre: t(x['sobre']),
+        'Regiões de atuação': t(x['regioesAtuacao']),
+        'Atuando desde': t(x['atuandoDesde']),
+        'Perfil público': x['perfilPublico'] ? 'Sim' : 'Não',
+        Foto: t(u.fotoUrl),
+        Capa: t(x['capaUrl']),
+        CEP: t(x['cep']),
+        Logradouro: t(x['logradouro']),
+        Número: t(x['numero']),
+        Complemento: t(x['complemento']),
+        Bairro: t(x['bairro']),
+        Cidade: t(x['cidade']),
+        UF: t(x['uf']),
+        'Localização no mapa': x['latitude'] != null && x['longitude'] != null ? `${x['latitude']}, ${x['longitude']}` : null
+    };
+}
+
+function diferencasRetrato(antes: Record<string, string | null>, depois: Record<string, string | null>): AlteracaoCampo[] {
+    const n = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+    const corta = (v: string | null) => (v && v.length > 500 ? v.slice(0, 499) + '…' : v);
+
+    return Object.keys(depois)
+        .filter((c) => n(antes[c]) !== n(depois[c]))
+        .map((campo) => ({ campo, antes: corta(n(antes[campo])), depois: corta(n(depois[campo])) }));
+}
+
+function resumoEdicao(a: AlteracaoCampo[]): string {
+    const c = a.map((x) => x.campo);
+    if (c.length > 4) return `Alterou ${c.slice(0, 4).join(', ')} e mais ${c.length - 4}`;
+
+    return c.length === 1 ? `Alterou ${c[0]}` : `Alterou ${c.slice(0, -1).join(', ')} e ${c[c.length - 1]}`;
 }
 
 /** Permissões gravadas do administrador (bancos antigos: admin sem o campo tem acesso total). */
@@ -461,6 +516,7 @@ export class DemoBackend {
             criadoEm: new Date().toISOString()
         };
         this.db.usuarios.push(u);
+        this.auditar(u, u, 'CRIACAO', `Cadastro pelo site como ${b.tipo === 'CORRETOR' ? 'anunciante' : 'cliente'}`);
         const exigidos = new Set(this.docs().exigidosNoCadastro(b.tipo).map((d) => d.id));
         this.db.documentoAceites = [...(this.db.documentoAceites ?? []), ...((b.aceites ?? []) as { documentoId: number; versao: number }[]).filter((a) => exigidos.has(a.documentoId)).map((a) => ({ ...a, usuarioId: u.id, em: new Date().toISOString() }))];
         this.salvarDb();
@@ -798,9 +854,57 @@ export class DemoBackend {
         }
     }
 
+    // ------------------------------------------------------------ auditoria da conta (espelho do backend)
+
+    /** Registros da auditoria; converte o histórico antigo (só permissões) na primeira leitura. */
+    private auditoriaDb() {
+        if (!this.db.auditoria) {
+            this.db.auditoria = (this.db.permissaoHistorico ?? []).map((h) => ({
+                id: h.id,
+                usuarioId: h.usuarioId,
+                em: h.em,
+                evento: 'PERMISSOES' as EventoConta,
+                origem: 'ADMIN' as OrigemEvento,
+                autorId: h.alteradoPorId,
+                autorNome: h.alteradoPorNome,
+                resumo: 'Permissões alteradas',
+                ip: null,
+                detalhes: { adicionadas: h.adicionadas, removidas: h.removidas }
+            }));
+            delete this.db.permissaoHistorico;
+        }
+
+        return this.db.auditoria;
+    }
+
+    /** autor nulo = moderação/sistema; autor = alvo → o próprio usuário; senão, a administração. */
+    private auditar(alvo: DemoUsuario, autor: DemoUsuario | null, evento: EventoConta, resumo: string, detalhes: DetalhesAuditoria | null = null, origem?: OrigemEvento) {
+        this.auditoriaDb().push({
+            id: this.nextId(),
+            usuarioId: alvo.id,
+            em: new Date().toISOString(),
+            evento,
+            origem: origem ?? (!autor ? 'SISTEMA' : autor.id === alvo.id ? 'PROPRIO' : 'ADMIN'),
+            autorId: autor?.id ?? null,
+            autorNome: autor?.nome ?? null,
+            resumo,
+            ip: null,
+            detalhes
+        });
+    }
+
     private registrarHistorico(alvo: DemoUsuario, autor: DemoUsuario, entram: Permissao[], saem: Permissao[]) {
-        this.db.permissaoHistorico = this.db.permissaoHistorico ?? [];
-        this.db.permissaoHistorico.push({ id: this.nextId(), usuarioId: alvo.id, em: new Date().toISOString(), alteradoPorId: autor.id, alteradoPorNome: autor.nome, adicionadas: entram, removidas: saem });
+        const partes = [entram.length ? `${entram.length} ${entram.length === 1 ? 'concedida' : 'concedidas'}` : '', saem.length ? `${saem.length} ${saem.length === 1 ? 'retirada' : 'retiradas'}` : ''].filter(Boolean);
+        this.auditar(alvo, autor, 'PERMISSOES', 'Permissões: ' + partes.join(', '), { adicionadas: [...entram].sort(), removidas: [...saem].sort() });
+    }
+
+    /** Uma entrada para os dados alterados e outra, à parte, se o tipo de conta mudou (como no backend). */
+    private auditarEdicao(u: DemoUsuario, autor: DemoUsuario, antes: Record<string, string | null>) {
+        const mudou = diferencasRetrato(antes, retratoConta(u));
+        const tipo = mudou.filter((a) => a.campo === 'Tipo de conta');
+        const dados = mudou.filter((a) => a.campo !== 'Tipo de conta');
+        if (tipo.length) this.auditar(u, autor, 'TIPO_CONTA', `Tipo de conta: ${tipo[0].antes} → ${tipo[0].depois}`, { alteracoes: tipo });
+        if (dados.length) this.auditar(u, autor, 'EDICAO', resumoEdicao(dados), { alteracoes: dados });
     }
 
     /** Dados adicionais da página do administrador (ausentes = não mexe). */
@@ -982,7 +1086,9 @@ export class DemoBackend {
                     const faltando = pendenciasPerfilPublico({ ...novo, imobiliaria: novo.tipoAnunciante === 'IMOBILIARIA', nome: novo.nome ?? '', razaoSocial: novo.razaoSocial ?? '', creci: novo.creci ?? '', sobre: novo.sobre ?? '', cep: novo.cep ?? '', logradouro: novo.logradouro ?? '', numero: novo.numero ?? '', bairro: novo.bairro ?? '', cidade: novo.cidade ?? '', creciUf: novo.creciUf ?? null, uf: novo.uf ?? null, latitude: novo.latitude ?? null, longitude: novo.longitude ?? null, whatsapp: novo.whatsapp ?? null });
                     if (faltando.length) throw new DemoError(422, 'Para deixar o perfil público, complete: ' + faltando.join(', ').toLowerCase() + '.');
                 }
+                const antes = retratoConta(u);
                 Object.assign(u, novo);
+                this.auditarEdicao(u, u, antes);
                 this.salvarDb();
             }
             return this.usuarioDto(u);
@@ -997,13 +1103,16 @@ export class DemoBackend {
             if (m === 'POST' && !pendente()) {
                 if (!disponivel) throw new DemoError(u.papeis.includes('ADMIN') ? 400 : 403, u.papeis.includes('ADMIN') ? 'Contas de administrador não podem ser removidas por aqui. Peça a outro administrador.' : 'A remoção de conta pelo site está desligada. Fale com o suporte do site.');
                 if (b.senha !== u.senha) throw new DemoError(400, 'Senha incorreta');
-                lista.push({ usuarioId: u.id, solicitadaEm: new Date().toISOString(), removerEm: dataDaRemocao(new Date(), dias).toISOString(), canceladaEm: null });
+                const removerEm = dataDaRemocao(new Date(), dias);
+                lista.push({ usuarioId: u.id, solicitadaEm: new Date().toISOString(), removerEm: removerEm.toISOString(), canceladaEm: null });
+                this.auditar(u, u, 'EXCLUSAO_SOLICITADA', `Pediu a remoção da conta (agendada para ${removerEm.toLocaleDateString('pt-BR')})`);
                 this.salvarDb();
             }
             if (m === 'DELETE') {
                 const p = pendente();
                 if (!p) throw new DemoError(404, 'Não há pedido de remoção da conta em andamento');
                 p.canceladaEm = new Date().toISOString();
+                this.auditar(u, u, 'EXCLUSAO_CANCELADA', 'Desistiu da remoção da conta');
                 this.salvarDb();
             }
             const p = pendente();
@@ -1012,6 +1121,7 @@ export class DemoBackend {
         if (url === '/app/conta/senha') {
             if (b.senhaAtual !== u.senha) throw new DemoError(400, 'Senha atual incorreta');
             u.senha = b.novaSenha;
+            this.auditar(u, u, 'SENHA_ALTERADA', 'Senha alterada pelo próprio usuário');
             this.salvarDb();
             return null;
         }
@@ -1053,6 +1163,14 @@ export class DemoBackend {
                     revogado: false
                 };
                 this.db.tokens.push(t);
+                this.auditar(u, u, 'TOKEN_CRIADO', `Token da API "${t.nome}" criado`, {
+                    alteracoes: [
+                        { campo: 'Nome', antes: null, depois: t.nome },
+                        { campo: 'Perfil', antes: null, depois: t.perfil },
+                        { campo: 'Prefixo', antes: null, depois: t.prefixo + '…' },
+                        { campo: 'Validade', antes: null, depois: b.validadeDias ? `${b.validadeDias} dias` : 'Sem validade' }
+                    ]
+                });
                 this.salvarDb();
                 const { usuarioId, revogado, ...info } = t;
                 return { info, token };
@@ -1061,7 +1179,10 @@ export class DemoBackend {
         }
         if ((r = url.match(/^\/app\/conta\/tokens\/(\d+)$/))) {
             const t = this.db.tokens.find((x) => x.id === +r![1] && x.usuarioId === u.id);
-            if (t) t.revogado = true;
+            if (t && !t.revogado) {
+                t.revogado = true;
+                this.auditar(u, u, 'TOKEN_REVOGADO', `Token da API "${t.nome}" revogado`);
+            }
             this.salvarDb();
             return null;
         }
@@ -1595,6 +1716,7 @@ export class DemoBackend {
             };
             this.aplicarAdicionais(u, b.adicionais);
             this.db.usuarios.push(u);
+            this.auditar(u, atual, 'CRIACAO', `Conta de ${retratoConta(u)['Tipo de conta']!.toLowerCase()} criada pela administração`);
             this.salvarDb();
             return this.usuarioDto(u);
         }
@@ -1621,18 +1743,24 @@ export class DemoBackend {
             this.salvarDb();
             return null;
         }
-        // permissões de um administrador (ninguém altera as próprias; só se dá ou tira o que se tem)
-        if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)\/permissoes(\/historico)?$/))) {
+        // histórico da conta (auditoria), paginado e com filtro por evento
+        if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)\/historico$/))) {
             const u = this.db.usuarios.find((x) => x.id === +r![1]);
             if (!u) throw new DemoError(404, 'Usuário não encontrado');
-            if (r[2]) {
-                this.exigirPessoa(tipoConta(u.papeis), 'LIST');
-                return (this.db.permissaoHistorico ?? [])
-                    .filter((h) => h.usuarioId === u.id)
-                    .sort((a, c) => c.em.localeCompare(a.em) || c.id - a.id)
-                    .slice(0, 50)
-                    .map(({ usuarioId, ...h }) => h);
-            }
+            this.exigirPessoa(tipoConta(u.papeis), 'LIST');
+            const evento = p.get('evento');
+            const lista = this.auditoriaDb()
+                .filter((h) => h.usuarioId === u.id && (!evento || h.evento === evento))
+                .sort((a, c) => c.em.localeCompare(a.em) || c.id - a.id);
+            const page = Number(p.get('page') ?? 0);
+            const size = Math.min(Number(p.get('size') ?? 20), 100);
+
+            return { content: lista.slice(page * size, page * size + size).map(({ usuarioId, ...h }) => h), page, size, totalElements: lista.length, totalPages: Math.ceil(lista.length / size) };
+        }
+        // permissões de um administrador (ninguém altera as próprias; só se dá ou tira o que se tem)
+        if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)\/permissoes$/))) {
+            const u = this.db.usuarios.find((x) => x.id === +r![1]);
+            if (!u) throw new DemoError(404, 'Usuário não encontrado');
             const minhas = this.minhasPermissoes();
             if (!minhas.has('ADMINS_PERMISSIONS')) throw new DemoError(403, 'Você não tem permissão para alterar permissões de administradores.');
             if (u.id === atual.id) throw new DemoError(403, 'Você não pode alterar as próprias permissões. Peça a outro administrador.');
@@ -1660,7 +1788,10 @@ export class DemoBackend {
                 this.exigirPessoa(tipoAtual, 'DISABLE');
                 this.exigirSobre(u);
                 this.garantirOutroAdministrador(u);
-                u.ativo = false;
+                if (u.ativo) {
+                    u.ativo = false;
+                    this.auditar(u, atual, 'DESATIVACAO', 'Conta desativada pela administração');
+                }
             } else if (m === 'PUT') {
                 // cada parte com a sua permissão: dados (UPDATE), senha (PASS) e situação (DISABLE)
                 const tipoNovo = tipoConta(b.papeis ?? []);
@@ -1677,10 +1808,9 @@ export class DemoBackend {
                 if (deixaDeSerAdmin && !this.minhasPermissoes().has('ADMINS_PERMISSIONS')) throw new DemoError(403, 'Você não tem permissão para retirar o acesso de um administrador.');
                 if (u.id === atual.id && (!b.papeis?.includes('ADMIN') || !b.ativo)) throw new DemoError(400, 'Você não pode remover o próprio acesso de administrador');
                 if (deixaDeSerAdmin || !b.ativo) this.garantirOutroAdministrador(u);
-                if (deixaDeSerAdmin && gravadas(u).length) {
-                    this.registrarHistorico(u, atual, [], gravadas(u));
-                    u.permissoes = [];
-                }
+                const antes = retratoConta(u);
+                const estavaAtivo = u.ativo;
+                const permissoesAntes = gravadas(u);
                 this.aplicarAdicionais(u, b.adicionais);
                 Object.assign(u, {
                     nome: b.nome,
@@ -1691,7 +1821,16 @@ export class DemoBackend {
                     papeis: papeisDoAdmin(b.papeis),
                     ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : { documento: this.cpfCliente(u.documento, b.documento) })
                 });
-                if (b.senha) u.senha = b.senha;
+                this.auditarEdicao(u, atual, antes);
+                if (deixaDeSerAdmin && permissoesAntes.length) {
+                    this.registrarHistorico(u, atual, [], permissoesAntes);
+                    u.permissoes = [];
+                }
+                if (b.senha) {
+                    u.senha = b.senha;
+                    this.auditar(u, atual, 'SENHA_REDEFINIDA', 'Senha redefinida pela administração');
+                }
+                if (estavaAtivo !== u.ativo) this.auditar(u, atual, u.ativo ? 'REATIVACAO' : 'DESATIVACAO', u.ativo ? 'Conta reativada pela administração' : 'Conta desativada pela administração');
             }
             this.salvarDb();
             return m === 'DELETE' ? null : this.usuarioDto(u);

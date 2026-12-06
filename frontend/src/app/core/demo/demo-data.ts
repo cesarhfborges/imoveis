@@ -1,5 +1,5 @@
 import { DemoDocumentosDb } from './demo-documentos';
-import { Configuracao, Permissao, PermissaoHistorico, Finalidade, FotoImovel, ImovelDetalhe, OrigemFoto, Perfil, StatusAnuncio, TipoImovel, tipoLabel, Financeira, EtapaContato, StatusVisita } from '@/app/core/models/models';
+import { Configuracao, Permissao, RegistroAuditoria, Finalidade, FotoImovel, ImovelDetalhe, OrigemFoto, Perfil, StatusAnuncio, TipoImovel, tipoLabel, Financeira, EtapaContato, StatusVisita } from '@/app/core/models/models';
 import { CONFIG_PADRAO } from '@/app/core/services/config.service';
 
 /** Usuário do modo demonstração (a senha fica em texto só porque é um banco de mentira no navegador). */
@@ -166,8 +166,10 @@ export interface DemoDb {
     visitas?: { id: number; imovelId: number; clienteId: number; inicio: string; fim: string; status: StatusVisita; mensagem: string | null; resposta: string | null; propostoInicio: string | null; criadoEm: string }[];
     /** Pedidos de remoção de conta ("Remover conta" em Meus dados); opcional em bancos antigos. */
     exclusoes?: { usuarioId: number; solicitadaEm: string; removerEm: string; canceladaEm: string | null }[];
-    /** Histórico de alterações de permissões (opcional em bancos antigos). */
-    permissaoHistorico?: (PermissaoHistorico & { usuarioId: number })[];
+    /** Histórico da conta (auditoria, espelho de usuario_auditoria); opcional em bancos antigos. */
+    auditoria?: (RegistroAuditoria & { usuarioId: number })[];
+    /** Formato antigo (só permissões): convertido para `auditoria` na primeira leitura. */
+    permissaoHistorico?: { id: number; usuarioId: number; em: string; alteradoPorId: number | null; alteradoPorNome: string | null; adicionadas: string[]; removidas: string[] }[];
 }
 
 /** Financeiras fictícias do modo demonstração. */

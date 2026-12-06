@@ -33,6 +33,8 @@ app:
     dir: ./.data/uploads
   seed:
     demo: true
+  documentacao-api:
+    administracao: true
   # Soketi local: docker compose -f docker-compose.dev.yml up -d soketi
   realtime:
     ativo: true
