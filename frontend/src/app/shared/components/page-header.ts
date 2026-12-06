@@ -11,7 +11,9 @@ import { Component, input } from '@angular/core';
                     <p class="text-muted-color mt-1 mb-0">{{ subtitulo() }}</p>
                 }
             </div>
-            <div class="flex flex-wrap gap-2"><ng-content /></div>
+            <div class="flex flex-wrap gap-2">
+                <ng-content />
+            </div>
         </div>
     `
 })
