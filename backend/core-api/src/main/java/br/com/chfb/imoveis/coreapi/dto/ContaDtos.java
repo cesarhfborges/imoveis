@@ -165,16 +165,26 @@ public final class ContaDtos {
     public record ResetSenhaForm(@NotBlank @Size(min = 8, max = 72) String novaSenha) {
     }
 
+    /** @param escopos o que o token pode fazer (permissões; só entre as que o dono pode conceder) */
     public record ApiTokenForm(@NotBlank @Size(max = 80) String nome, @NotNull Perfil perfil,
-            @Min(0) @Max(3650) Integer validadeDias) {
+            @Min(0) @Max(3650) Integer validadeDias,
+            @NotEmpty(message = "Escolha pelo menos uma permissão para o token") Set<Permissao> escopos) {
     }
 
-    public record ApiTokenDto(Long id, String nome, String prefixo, Perfil perfil, Instant criadoEm, Instant expiraEm,
-            Instant ultimoUso) {
+    /** Troca os escopos de um token (substitui todos). */
+    public record EscoposTokenForm(@NotEmpty(message = "Escolha pelo menos uma permissão para o token") Set<Permissao> escopos) {
+    }
 
-        public static ApiTokenDto of(ApiToken t) {
+    /**
+     * @param escopos  o que foi concedido ao token
+     * @param efetivos o que ele consegue fazer agora (escopos ∩ o que o dono pode hoje)
+     */
+    public record ApiTokenDto(Long id, String nome, String prefixo, Perfil perfil, Instant criadoEm, Instant expiraEm,
+            Instant ultimoUso, Set<Permissao> escopos, Set<Permissao> efetivos) {
+
+        public static ApiTokenDto of(ApiToken t, Set<Permissao> efetivos) {
             return new ApiTokenDto(t.getId(), t.getNome(), t.getPrefixo(), t.getPerfil(), t.getCriadoEm(),
-                    t.getExpiraEm(), t.getUltimoUso());
+                    t.getExpiraEm(), t.getUltimoUso(), Set.copyOf(t.getEscopos()), efetivos);
         }
     }
 

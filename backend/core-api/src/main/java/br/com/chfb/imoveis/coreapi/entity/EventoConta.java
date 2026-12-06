@@ -24,6 +24,8 @@ public enum EventoConta {
     PERMISSOES,
     /** Token da API aberta criado. */
     TOKEN_CRIADO,
+    /** Permissões (escopos) de um token da API alteradas. */
+    TOKEN_ALTERADO,
     /** Token da API aberta revogado. */
     TOKEN_REVOGADO,
     /** O usuário pediu a remoção da conta (LGPD). */

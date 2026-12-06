@@ -629,6 +629,7 @@ export type EventoConta =
     | 'TIPO_CONTA'
     | 'PERMISSOES'
     | 'TOKEN_CRIADO'
+    | 'TOKEN_ALTERADO'
     | 'TOKEN_REVOGADO'
     | 'EXCLUSAO_SOLICITADA'
     | 'EXCLUSAO_CANCELADA';
@@ -670,7 +671,14 @@ export interface ApiToken {
     criadoEm: string;
     expiraEm: string | null;
     ultimoUso: string | null;
+    /** permissões concedidas ao token */
+    escopos: Permissao[];
+    /** o que ele consegue fazer agora: escopos ∩ o que o dono pode hoje */
+    efetivos: Permissao[];
 }
+
+/** Escopos que o usuário pode dar a um token de cada perfil que tem. */
+export type EscoposDisponiveis = Partial<Record<Perfil, Permissao[]>>;
 
 export interface ApiTokenCriado {
     info: ApiToken;

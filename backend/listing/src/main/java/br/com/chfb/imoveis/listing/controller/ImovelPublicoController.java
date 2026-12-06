@@ -24,11 +24,13 @@ import br.com.chfb.imoveis.listing.service.ContatoService;
 import br.com.chfb.imoveis.listing.service.ImovelService;
 import br.com.chfb.imoveis.sharedkernel.dto.PageResponse;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 
 /**
- * Consulta pública de anúncios.
+ * Consulta pública de anúncios. Os escopos ({@code @HasPermission}) só valem com token, em {@code /api/v1/imoveis}.
  * <ul>
  *     <li>{@code /app/public/imoveis}: usado pelo site (sem login);</li>
  *     <li>{@code /api/v1/imoveis}: API aberta, exige token Bearer.</li>
@@ -46,42 +48,49 @@ public class ImovelPublicoController {
         this.contatos = contatos;
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Busca anúncios publicados (paginado), com os mesmos filtros do site")
     @GetMapping
     public PageResponse<ImovelResumo> buscar(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.buscarPublico(filtro);
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Anúncios em destaque")
     @GetMapping("/destaques")
     public List<ImovelResumo> destaques(@RequestParam(defaultValue = "8") int limite) {
         return imoveis.destaques(limite);
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Opções disponíveis para os filtros da busca (cidades, bairros, tipos…)")
     @GetMapping("/opcoes")
     public OpcoesBusca opcoes() {
         return imoveis.opcoes();
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Quantos anúncios há de cada tipo para os filtros informados")
     @GetMapping("/contagem-tipos")
     public List<ImovelService.ContagemTipo> contagemTipos(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.contagemPorTipo(filtro);
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Anúncios com localização para exibir no mapa")
     @GetMapping("/mapa")
     public List<ImovelResumo> mapa(@ModelAttribute ImovelFiltro filtro) {
         return imoveis.paraMapa(filtro);
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Anúncios parecidos com o informado")
     @GetMapping("/{id}/similares")
     public List<ImovelResumo> similares(@PathVariable Long id) {
         return imoveis.similares(id, 4);
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONSULTA })
     @Operation(summary = "Dados completos de um anúncio publicado")
     @GetMapping("/{id}")
     public ImovelDetalhe detalhe(@PathVariable Long id, @AuthenticationPrincipal AuthUser usuario) {
@@ -89,6 +98,7 @@ public class ImovelPublicoController {
     }
 
     /** Telefone completo do anunciante (exige login quando o site está em MOSTRAR_APENAS_LOGADO). */
+    @HasPermission({ Permissao.IMOVEIS_CONTATO })
     @Operation(summary = "Telefone completo do anunciante")
     @GetMapping("/{id}/telefone")
     public TelefoneAnunciante telefone(@PathVariable Long id, @AuthenticationPrincipal AuthUser usuario) {
@@ -98,6 +108,7 @@ public class ImovelPublicoController {
     public record TelefoneAnunciante(String telefone) {
     }
 
+    @HasPermission({ Permissao.IMOVEIS_CONTATO })
     @Operation(summary = "Envia uma mensagem de contato ao anunciante")
     @PostMapping("/{id}/contato")
     @ResponseStatus(HttpStatus.CREATED)

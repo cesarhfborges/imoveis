@@ -39,7 +39,7 @@ public class ApiTokenAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-            ctx.setAuthentication(Permissoes.autenticacao(usuario.get().usuario(), usuario.get().permissoes()));
+            ctx.setAuthentication(Permissoes.autenticacaoToken(usuario.get().usuario(), usuario.get().permissoes()));
             SecurityContextHolder.setContext(ctx);
         }
         try {

@@ -11,6 +11,8 @@ import java.util.Set;
  * <p>
  * {@link #ADMINISTRADOR} é a permissão master: vale por todas as outras.
  * <p>
+ * Os tokens da API aberta usam as mesmas permissões como <b>escopos</b> (ver {@link EscoposToken}).
+ * <p>
  * Contas de pessoas usam o mesmo conjunto por tipo de conta (CLIENTES_, ANUNCIANTES_, ADMINS_): a permissão exigida
  * depende do tipo da conta alvo, conferida no serviço (ver {@code AcessoUsuarios}).
  */
@@ -31,7 +33,13 @@ public enum Permissao {
     DOCUMENTOS_LIST, DOCUMENTOS_CREATE, DOCUMENTOS_UPDATE, DOCUMENTOS_DELETE,
     AVISOS_LIST, AVISOS_CREATE, AVISOS_UPDATE, AVISOS_DELETE,
     FINANCEIRAS_LIST, FINANCEIRAS_CREATE, FINANCEIRAS_UPDATE, FINANCEIRAS_DELETE,
-    CALENDARIO_INDEX, CALENDARIO_UPDATE;
+    CALENDARIO_INDEX, CALENDARIO_UPDATE,
+
+    /**
+     * Escopos só de token da API aberta (não aparecem no painel): consultar os imóveis publicados e enviar mensagem
+     * a anunciantes em nome do dono do token. Qualquer dono de token pode concedê-los (ver {@link EscoposToken}).
+     */
+    IMOVEIS_CONSULTA, IMOVEIS_CONTATO;
 
     /** Nome da autoridade no Spring Security (sem o prefixo ROLE_ dos perfis). */
     public String authority() {

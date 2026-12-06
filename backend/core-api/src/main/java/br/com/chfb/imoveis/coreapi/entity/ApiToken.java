@@ -1,10 +1,15 @@
 package br.com.chfb.imoveis.coreapi.entity;
 
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 
 import br.com.chfb.imoveis.sharedkernel.entity.BaseEntity;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -46,6 +51,13 @@ public class ApiToken extends BaseEntity {
 
     private boolean revogado;
 
+    /** O que o token pode fazer (ver EscoposToken); vale a interseção com o que o dono pode a cada chamada. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "api_token_escopos", joinColumns = @JoinColumn(name = "token_id"))
+    @Column(name = "permissao", length = 40)
+    @Enumerated(EnumType.STRING)
+    private Set<Permissao> escopos = EnumSet.noneOf(Permissao.class);
+
     public boolean valido(Instant agora) {
         return !revogado && (expiraEm == null || expiraEm.isAfter(agora));
     }
@@ -66,4 +78,6 @@ public class ApiToken extends BaseEntity {
     public void setUltimoUso(Instant ultimoUso) { this.ultimoUso = ultimoUso; }
     public boolean isRevogado() { return revogado; }
     public void setRevogado(boolean revogado) { this.revogado = revogado; }
+    public Set<Permissao> getEscopos() { return escopos; }
+    public void setEscopos(Set<Permissao> escopos) { this.escopos = escopos; }
 }

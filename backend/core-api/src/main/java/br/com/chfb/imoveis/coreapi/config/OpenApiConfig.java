@@ -67,8 +67,10 @@ public class OpenApiConfig {
                         **Autenticação:** gere um token em *Minha conta > Tokens da API* e envie em todas as \
                         chamadas: `Authorization: Bearer imv_…`. Use o botão **Authorize** para testar aqui.
 
-                        **Escopo do token:** as rotas `/api/v1/corretor/**` trabalham só com os anúncios e \
-                        contatos do dono do token (corretor ou imobiliária).
+                        **Permissões do token:** cada token recebe, na criação, as permissões que pode usar \
+                        (consultar imóveis, ver ou editar anúncios, ver contatos…). Cada operação abaixo mostra a \
+                        permissão exigida; sem ela, a resposta é `403`. As rotas `/api/v1/corretor/**` trabalham só \
+                        com os anúncios e contatos do dono do token (corretor ou imobiliária).
 
                         **Erros:** respondidos em JSON com `status`, `error` e `message` (em português)."""))
                 .servers(List.of(new Server().url("/").description("Este servidor")))
@@ -93,8 +95,8 @@ public class OpenApiConfig {
                 .pathsToMatch("/api/v1/admin/**")
                 .addOpenApiCustomizer(api -> api.info(new Info().title("API aberta: administração").version("v1").description("""
                         Rotas da administração: anúncios e contatos de **todos** os anunciantes. Exige token com \
-                        perfil Administrador e a permissão indicada em cada operação (o token herda as \
-                        permissões do dono; `ADMINISTRADOR` libera todas).""")))
+                        perfil Administrador e a permissão indicada em cada operação: ela precisa estar entre as \
+                        permissões do token **e** o dono precisa tê-la no painel.""")))
                 .build();
     }
 
@@ -138,10 +140,8 @@ public class OpenApiConfig {
                 if (op.getExtensions() != null && op.getExtensions().isEmpty()) {
                     op.setExtensions(null);
                 }
-                if (admin) {
-                    op.setDescription(juntar(op.getDescription(), textoPermissao(permissoes)));
-                }
-                respostasPadrao(op, !caminho.startsWith("/api/v1/imoveis"));
+                op.setDescription(juntar(op.getDescription(), textoPermissao(permissoes, admin)));
+                respostasPadrao(op);
             }
         });
         api.setTags(ORDEM.stream().filter(usados::contains).toList());
@@ -159,29 +159,28 @@ public class OpenApiConfig {
         return recurso.startsWith("/contatos") ? CONTATOS : ANUNCIOS;
     }
 
+    /** Permissão que o token precisa ter (escopo); na administração, o dono também precisa tê-la no painel. */
     @SuppressWarnings("unchecked")
-    static String textoPermissao(Object permissoes) {
+    static String textoPermissao(Object permissoes, boolean admin) {
         List<String> lista = permissoes instanceof List<?> l ? (List<String>) l : List.of();
         if (lista.isEmpty()) {
-            return "**Permissão:** `ADMINISTRADOR` (acesso total).";
+            return "**Permissão do token:** nenhum token tem acesso a esta rota.";
         }
         String exigidas = lista.stream().map(p -> "`" + p.replace(" ou ", "` ou `") + "`")
                 .collect(Collectors.joining(" **e** "));
-        return "**Permissão:** " + exigidas + " (ou `ADMINISTRADOR`).";
+        return "**Permissão do token:** " + exigidas + (admin ? " (e o dono do token precisa tê-la no painel)." : ".");
     }
 
     private static String juntar(String a, String b) {
         return a == null || a.isBlank() ? b : a + "\n\n" + b;
     }
 
-    private static void respostasPadrao(Operation op, boolean comPerfil) {
+    private static void respostasPadrao(Operation op) {
         if (op.getResponses() == null) {
             return;
         }
         op.getResponses().putIfAbsent("401", new ApiResponse().description("Token ausente, inválido ou revogado."));
-        if (comPerfil) {
-            op.getResponses().putIfAbsent("403",
-                    new ApiResponse().description("O token não tem o perfil ou a permissão exigida."));
-        }
+        op.getResponses().putIfAbsent("403",
+                new ApiResponse().description("O token não tem o perfil ou a permissão exigida."));
     }
 }

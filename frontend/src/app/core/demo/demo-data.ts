@@ -142,6 +142,8 @@ export interface DemoToken {
     expiraEm: string | null;
     ultimoUso: string | null;
     revogado: boolean;
+    /** permissões do token (bancos antigos sem o campo: todas, como na migration V52) */
+    escopos?: Permissao[];
 }
 
 export interface DemoDb {

@@ -61,6 +61,19 @@ administração no Swagger; padrão `false`).
 ### API aberta — `/api/v1/**` (token Bearer, sem sessão)
 - **Só corretores e administradores** têm tokens (clientes não). Gerados em *Tokens da API* (front) ou `POST /app/conta/tokens`, com perfil CORRETOR ou ADMIN. Formato `imv_…`; só o hash SHA-256 fica no banco.
 - `Authorization: Bearer imv_...`
+- **Permissões do token (escopos):** cada token recebe, na criação, as permissões que pode usar (as mesmas de
+  `Permissao`, limitadas ao que a API expõe: `EscoposToken`). Tabela `api_token_escopos` (V52; os tokens que já
+  existiam receberam todos). Escopos possíveis:
+  - qualquer dono: `IMOVEIS_CONSULTA` (busca e detalhe) e `IMOVEIS_CONTATO` (telefone e mensagem ao anunciante);
+  - token de **corretor**: todos os de `ANUNCIOS_*` e `CONTATOS_*` (sempre sobre os próprios anúncios);
+  - token de **administrador**: só os `ANUNCIOS_*`/`CONTATOS_*` que o dono tem no painel.
+- O token vale, **a cada chamada**, pela interseção `escopos ∩ o que o dono pode agora`: tirar a permissão do dono
+  no painel tira do token na hora. Não existe atalho: um token nunca tem `ADMINISTRADOR`, só os escopos listados.
+- Toda rota `/api/v1/**` precisa de `@HasPermission` (conferida pelo `PermissaoInterceptor` contra os escopos); rota
+  sem a anotação responde 403 para qualquer token. Sem o escopo: 403 "Este token não tem a permissão necessária (X)".
+- Rotas: `GET /app/conta/tokens/escopos` (o que posso dar, por perfil), `POST /app/conta/tokens` (`escopos`
+  obrigatório, só entre os disponíveis, senão 403), `PUT /app/conta/tokens/{id}/escopos` (troca; auditado como
+  `TOKEN_ALTERADO`). O DTO traz `escopos` (concedidos) e `efetivos` (o que vale hoje).
 
 ### Perfis e hierarquia
 | Papel do usuário | Pode entrar como |
@@ -82,10 +95,11 @@ administração no Swagger; padrão `false`).
 - Endpoint de admin declara a permissão com **`@HasPermission({Permissao.X, Permissao.Y})`** (basta uma da lista;
   `ADMINISTRADOR` sempre vale). Na classe e no método, as duas se somam (classe `CLIENTES_LIST` + método
   `CLIENTES_DELETE` = precisa das duas). `@HasPermission({})` = qualquer administrador. Endpoint de admin **sem** a
-  anotação exige `ADMINISTRADOR` (fechado por padrão). Conferida pelo `PermissaoInterceptor`, só nas rotas
-  `/app/admin/**` e `/api/v1/admin/**` (o mesmo método pode atender `/app/corretor`).
+  anotação exige `ADMINISTRADOR` (fechado por padrão). Conferida pelo `PermissaoInterceptor` nas rotas
+  `/app/admin/**` (sessão) e em toda a `/api/v1/**` (escopos do token); em `/app/corretor` não confere.
 - As permissões são lidas do banco **a cada requisição** (`ContaAtivaFilter` na sessão, `ApiTokenAuthenticationFilter`
-  no token): tirar uma permissão vale na hora. O token de um administrador herda as permissões do dono.
+  no token): tirar uma permissão vale na hora. O token de um administrador vale pelos escopos dele limitados às
+  permissões do dono (ver "Permissões do token" acima).
 - Pessoas (`/app/admin/usuarios`): a permissão depende do tipo da conta alvo (`AcessoUsuarios`): dados → `_UPDATE`,
   senha → `_PASS`, situação → `_DISABLE`, exclusão LGPD → `_DELETE`.
 - Travas: ninguém altera as **próprias** permissões; só se concede ou retira o que se tem (`ADMINISTRADOR`, só quem é
@@ -98,7 +112,7 @@ administração no Swagger; padrão `false`).
   concedidas/retiradas, observação). Senhas nunca entram, só o fato de terem sido trocadas.
 - Eventos (`EventoConta`): cadastro, edição (pelo admin ou em Meus dados), senha alterada (pelo próprio), senha
   redefinida (pelo admin), senha recuperada (reservado: o site ainda não tem "esqueci minha senha"), desativação,
-  reativação, banimento (moderação), tipo de conta, permissões, token criado/revogado, remoção pedida/cancelada.
+  reativação, banimento (moderação), tipo de conta, permissões, token criado/alterado/revogado, remoção pedida/cancelada.
 - Gravado por `AuditoriaUsuarioService` na mesma transação da alteração. **Mudou algo da conta em código novo?
   registre o evento.** Quem pode ver a conta (`<TIPO>_LIST`) vê o histórico dela.
 
@@ -144,5 +158,5 @@ administração no Swagger; padrão `false`).
 | `GET /app/{corretor\|admin}/contatos?etapa=`, `GET .../contatos/etapas`, `PATCH .../contatos/{id}/etapa` — etapas e anotações dos contatos (regra `etapasContatos`) | dono |
 | `GET /sitemap.xml`, `GET /robots.txt` (nginx → `/app/public/sitemap.xml` e `/app/public/robots.txt`; regra `sitemapSeo`) | público |
 | `GET/POST/DELETE /app/conta/exclusao` — "Remover conta": situação, pedido (com a senha) e desistência; a tarefa das 03:00 (`ExclusaoContaAgendamento`, `app.exclusao-conta.cron`) apaga as contas vencidas | logado |
-| `/app/conta/tokens` | corretor / admin (clientes não têm token) |
+| `/app/conta/tokens` (+ `/escopos`, `/{id}/escopos`) | corretor / admin (clientes não têm token) |
 | `POST /app/uploads` (multipart `arquivo`) | corretor / admin |

@@ -28,6 +28,7 @@ export const EVENTOS: Record<EventoConta, { rotulo: string; icone: string; cor: 
     TIPO_CONTA: { rotulo: 'Tipo de conta', icone: 'pi pi-arrow-right-arrow-left', cor: 'contrast' },
     PERMISSOES: { rotulo: 'Permissões', icone: 'pi pi-shield', cor: 'contrast' },
     TOKEN_CRIADO: { rotulo: 'Token criado', icone: 'pi pi-code', cor: 'secondary' },
+    TOKEN_ALTERADO: { rotulo: 'Token alterado', icone: 'pi pi-code', cor: 'secondary' },
     TOKEN_REVOGADO: { rotulo: 'Token revogado', icone: 'pi pi-code', cor: 'secondary' },
     EXCLUSAO_SOLICITADA: { rotulo: 'Remoção pedida', icone: 'pi pi-trash', cor: 'danger' },
     EXCLUSAO_CANCELADA: { rotulo: 'Remoção cancelada', icone: 'pi pi-undo', cor: 'secondary' }

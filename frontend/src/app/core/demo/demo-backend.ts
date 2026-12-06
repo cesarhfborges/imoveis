@@ -3,6 +3,10 @@ import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaCon
 import { DocumentosDemo } from './demo-documentos';
 import { AcaoPessoa, mensagemPessoa, permissaoPessoa, permissoesDaRota } from './demo-permissoes';
 import { Permissao, permissoesEfetivas } from '@/app/core/models/permissoes';
+import { ESCOPOS_GESTAO, ESCOPOS_PUBLICOS, escoposDisponiveis } from '@/app/core/models/escopos-token';
+
+/** Tokens antigos do modo demonstração (sem escopos) valem por todos, como na migration V52. */
+const TODOS_ESCOPOS: Permissao[] = [...ESCOPOS_PUBLICOS, ...ESCOPOS_GESTAO];
 import { documentoValido } from '@/app/core/pipes/documentos';
 
 /** Primeira execução da remoção (03:00) depois dos dias de espera; espelha SolicitacaoExclusaoService. */
@@ -13,7 +17,7 @@ function dataDaRemocao(pedido: Date, dias: number): Date {
     if (remocao < minimo) remocao.setDate(remocao.getDate() + 1);
     return remocao;
 }
-import { DemoDb, DemoImovel, DemoUsuario, criarDemoDb, financeirasDemo, fotosMock, perfilDemo } from './demo-data';
+import { DemoDb, DemoToken as DemoUsuarioToken, DemoImovel, DemoUsuario, criarDemoDb, financeirasDemo, fotosMock, perfilDemo } from './demo-data';
 
 /**
  * "Backend de mentira" que imita as rotas /app/** do Spring Boot dentro do navegador.
@@ -1144,10 +1148,45 @@ export class DemoBackend {
             const sessaoAtual = this.sessao();
             if (sessaoAtual?.perfil !== 'CORRETOR' && sessaoAtual?.perfil !== 'ADMIN') throw new DemoError(403, 'Tokens de API são exclusivos para corretores e administradores');
         }
+        // escopos: o que posso dar a um token de cada perfil (admin: só o que tem no painel), espelho de EscoposToken
+        const podeDar = (perfil: Perfil) => escoposDisponiveis(perfil, permissoesEfetivas(gravadas(u)));
+        const conferirEscopos = (perfil: Perfil, pedidos: Permissao[] | undefined): Permissao[] => {
+            if (!pedidos?.length) throw new DemoError(400, 'Escolha pelo menos uma permissão para o token');
+            const pode = new Set(podeDar(perfil));
+            const sobram = pedidos.filter((x) => !pode.has(x)).sort();
+            if (sobram.length) throw new DemoError(403, `Você não pode dar a este token: ${sobram.join(', ')}.`);
+            return [...new Set(pedidos)];
+        };
+        const tokenDto = (t: DemoUsuarioToken) => {
+            const { usuarioId, revogado, ...info } = t;
+            const escopos = t.escopos ?? [...TODOS_ESCOPOS];
+            const pode = new Set(podeDar(t.perfil));
+            return { ...info, escopos, efetivos: escopos.filter((x) => pode.has(x)) };
+        };
+        if (url === '/app/conta/tokens/escopos') {
+            const disp: Partial<Record<Perfil, Permissao[]>> = {};
+            for (const perfil of ['CORRETOR', 'ADMIN'] as Perfil[]) if (permitidos(u.papeis).includes(perfil)) disp[perfil] = podeDar(perfil);
+            return disp;
+        }
+        if ((r = url.match(/^\/app\/conta\/tokens\/(\d+)\/escopos$/))) {
+            const t = this.db.tokens.find((x) => x.id === +r![1]);
+            if (!t) throw new DemoError(404, 'Token não encontrado');
+            if (t.usuarioId !== u.id) throw new DemoError(403, 'Token de outro usuário');
+            if (t.revogado) throw new DemoError(422, 'Este token foi revogado.');
+            const antes = t.escopos ?? [...TODOS_ESCOPOS];
+            const novos = conferirEscopos(t.perfil, b.escopos);
+            const adicionadas = novos.filter((x) => !antes.includes(x));
+            const removidas = antes.filter((x) => !novos.includes(x));
+            t.escopos = novos;
+            if (adicionadas.length || removidas.length) this.auditar(u, u, 'TOKEN_ALTERADO', `Permissões do token "${t.nome}" alteradas`, { adicionadas, removidas });
+            this.salvarDb();
+            return tokenDto(t);
+        }
         if (url === '/app/conta/tokens') {
             if (m === 'POST') {
                 if (b.perfil === 'CLIENTE') throw new DemoError(403, 'Tokens de API são exclusivos para corretores e administradores');
                 if (!permitidos(u.papeis).includes(b.perfil)) throw new DemoError(403, 'Você não possui esse perfil');
+                const escopos = conferirEscopos(b.perfil, b.escopos);
                 const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
                 let token = 'imv_';
                 for (let i = 0; i < 40; i++) token += chars[Math.floor(Math.random() * chars.length)];
@@ -1160,7 +1199,8 @@ export class DemoBackend {
                     criadoEm: new Date().toISOString(),
                     expiraEm: b.validadeDias ? new Date(Date.now() + b.validadeDias * 86400000).toISOString() : null,
                     ultimoUso: null,
-                    revogado: false
+                    revogado: false,
+                    escopos
                 };
                 this.db.tokens.push(t);
                 this.auditar(u, u, 'TOKEN_CRIADO', `Token da API "${t.nome}" criado`, {
@@ -1169,13 +1209,13 @@ export class DemoBackend {
                         { campo: 'Perfil', antes: null, depois: t.perfil },
                         { campo: 'Prefixo', antes: null, depois: t.prefixo + '…' },
                         { campo: 'Validade', antes: null, depois: b.validadeDias ? `${b.validadeDias} dias` : 'Sem validade' }
-                    ]
+                    ],
+                    adicionadas: [...escopos].sort()
                 });
                 this.salvarDb();
-                const { usuarioId, revogado, ...info } = t;
-                return { info, token };
+                return { info: tokenDto(t), token };
             }
-            return this.db.tokens.filter((t) => t.usuarioId === u.id && !t.revogado).map(({ usuarioId, revogado, ...info }) => info);
+            return this.db.tokens.filter((t) => t.usuarioId === u.id && !t.revogado).map(tokenDto);
         }
         if ((r = url.match(/^\/app\/conta\/tokens\/(\d+)$/))) {
             const t = this.db.tokens.find((x) => x.id === +r![1] && x.usuarioId === u.id);

@@ -36,6 +36,16 @@ public final class Permissoes {
         return UsernamePasswordAuthenticationToken.authenticated(usuario, null, autoridades);
     }
 
+    /** Token da API: perfil do token e os escopos que ele vale agora (qualquer perfil). */
+    public static Authentication autenticacaoToken(AuthUser usuario, Collection<Permissao> escopos) {
+        List<GrantedAuthority> autoridades = new ArrayList<>();
+        autoridades.add(new SimpleGrantedAuthority(usuario.perfil().authority()));
+        if (escopos != null) {
+            escopos.forEach(p -> autoridades.add(new SimpleGrantedAuthority(p.authority())));
+        }
+        return UsernamePasswordAuthenticationToken.authenticated(usuario, null, autoridades);
+    }
+
     /** Permissões efetivas de quem faz a requisição atual (vazio fora da área admin). */
     public static Set<Permissao> doAtual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

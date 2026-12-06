@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente, Permissao, EventoConta, RegistroAuditoria } from '@/app/core/models/models';
+import { ApiToken, ApiTokenCriado, EscoposDisponiveis, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente, Permissao, EventoConta, RegistroAuditoria } from '@/app/core/models/models';
 
 /** Dados da própria conta, favoritos e tokens de API. */
 @Injectable({ providedIn: 'root' })
@@ -100,8 +100,17 @@ export class ContaService {
         return this.api.get('/app/conta/tokens');
     }
 
-    criarToken(nome: string, perfil: Perfil, validadeDias: number | null): Observable<ApiTokenCriado> {
-        return this.api.post('/app/conta/tokens', { nome, perfil, validadeDias });
+    criarToken(nome: string, perfil: Perfil, validadeDias: number | null, escopos: Permissao[]): Observable<ApiTokenCriado> {
+        return this.api.post('/app/conta/tokens', { nome, perfil, validadeDias, escopos });
+    }
+
+    /** Escopos que posso dar a um token de cada perfil meu. */
+    escoposToken(): Observable<EscoposDisponiveis> {
+        return this.api.get('/app/conta/tokens/escopos');
+    }
+
+    alterarEscoposToken(id: number, escopos: Permissao[]): Observable<ApiToken> {
+        return this.api.put(`/app/conta/tokens/${id}/escopos`, { escopos });
     }
 
     revogarToken(id: number): Observable<void> {

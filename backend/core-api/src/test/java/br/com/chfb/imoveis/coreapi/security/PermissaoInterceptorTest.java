@@ -75,7 +75,22 @@ class PermissaoInterceptorTest {
     @Test
     void administradorValeSempre() throws Exception {
         assertTrue(passa("/app/admin/x", ComClasse.class, "excluir", Permissao.ADMINISTRADOR));
-        assertTrue(passa("/api/v1/admin/x", SemClasse.class, "semAnotacao", Permissao.ADMINISTRADOR));
+        assertTrue(passa("/app/admin/x", SemClasse.class, "semAnotacao", Permissao.ADMINISTRADOR));
+    }
+
+    @Test
+    void naApiValeOEscopoDoTokenEmQualquerPerfil() throws Exception {
+        assertTrue(comToken("/api/v1/corretor/imoveis", Perfil.CORRETOR, ComClasse.class, "listar", Permissao.CLIENTES_LIST));
+        negaToken("/api/v1/corretor/imoveis", Perfil.CORRETOR, ComClasse.class, "excluir", Permissao.CLIENTES_LIST);
+        negaToken("/api/v1/imoveis", Perfil.CORRETOR, SemClasse.class, "umaDasDuas");
+        assertTrue(comToken("/api/v1/admin/imoveis", Perfil.ADMIN, SemClasse.class, "umaDasDuas", Permissao.AVISOS_CREATE));
+    }
+
+    @Test
+    void tokenNaoTemAtalhoDeAdministradorERotaSemAnotacaoNaoAceitaToken() {
+        // mesmo que chegasse ADMINISTRADOR, com token só valem as permissões listadas na rota
+        negaToken("/api/v1/admin/x", Perfil.ADMIN, ComClasse.class, "listar", Permissao.ADMINISTRADOR);
+        negaToken("/api/v1/admin/x", Perfil.ADMIN, SemClasse.class, "semAnotacao", Permissao.CLIENTES_LIST);
     }
 
     @Test
@@ -97,6 +112,18 @@ class PermissaoInterceptorTest {
                 Permissao.efetivas(new ArrayList<>(List.of(minhas)))));
         HandlerMethod h = new HandlerMethod(tipo.getDeclaredConstructor().newInstance(), tipo.getMethod(metodo));
         return interceptor.preHandle(new MockHttpServletRequest("GET", uri), new MockHttpServletResponse(), h);
+    }
+
+    private boolean comToken(String uri, Perfil perfil, Class<?> tipo, String metodo, Permissao... escopos) throws Exception {
+        AuthUser u = new AuthUser(1L, "Dono", "dono@ex.com", perfil, AuthUser.VIA_TOKEN);
+        SecurityContextHolder.getContext().setAuthentication(Permissoes.autenticacaoToken(u, List.of(escopos)));
+        HandlerMethod h = new HandlerMethod(tipo.getDeclaredConstructor().newInstance(), tipo.getMethod(metodo));
+        return interceptor.preHandle(new MockHttpServletRequest("GET", uri), new MockHttpServletResponse(), h);
+    }
+
+    private void negaToken(String uri, Perfil perfil, Class<?> tipo, String metodo, Permissao... escopos) {
+        BusinessException e = assertThrows(BusinessException.class, () -> comToken(uri, perfil, tipo, metodo, escopos));
+        assertEquals(403, e.getStatus());
     }
 
     private void nega(String uri, Class<?> tipo, String metodo, Permissao... minhas) {

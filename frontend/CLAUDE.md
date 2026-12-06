@@ -118,6 +118,8 @@ Todo campo de digitação precisa abrir o teclado certo no celular. Ao criar ou 
   `se(tem('X_LIST'), …)`; botões de criar/editar/excluir condicionados à permissão da ação.
 - Catálogo exibido na edição do administrador (grupos, rótulos e tooltip de cada permissão):
   `core/models/permissoes.ts`. Endpoint novo de admin também entra em `core/demo/demo-permissoes.ts`.
+- Tokens da API têm permissões próprias (escopos), escolhidas com `app-escopos-token`; catálogo e regra (espelho de
+  `EscoposToken.java`) em `core/models/escopos-token.ts`.
 
 ## Acessibilidade
 

@@ -46,12 +46,15 @@ Referência completa de rotas, segurança e perfis: `_docs/README.md`.
 - Alteração em conta de usuário (dados, senha, situação, permissões, tokens…): registre o evento com
   `AuditoriaUsuarioService` (histórico da conta). Ver `_docs/README.md` (Auditoria das contas).
 - API aberta documentada no Swagger (`/api/docs`): endpoint novo em `/api/v1` leva `@Operation(summary = "…")`.
+- Tokens têm **escopos** (as mesmas `Permissao`): todo endpoint em `/api/v1/**` precisa de `@HasPermission` (sem ela,
+  nenhum token passa). Endpoint de API em recurso novo: inclua a permissão em `EscoposToken` e no catálogo do front
+  (`core/models/escopos-token.ts`).
 
 ## Banco e migrations (Flyway)
 
 - Cada módulo tem suas migrations em `src/main/resources/db/migration`, mas **a numeração é global** entre todos os
   módulos. Antes de criar uma, verifique a maior versão existente:
-  `ls backend/*/src/main/resources/db/migration` (hoje a última é **V51**; a próxima é V52).
+  `ls backend/*/src/main/resources/db/migration` (hoje a última é **V52**; a próxima é V53).
 - Nunca edite uma migration já aplicada; crie outra.
 - Nome: `V<n>__descricao_em_snake_case.sql`, colocada no módulo dono da tabela.
 - Banco de dev: `jdbc:postgresql://localhost:5432/imoveis`, usuário `admin` / `secretpassword`

@@ -1,6 +1,8 @@
 package br.com.chfb.imoveis.coreapi.controller;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenCriado;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenDto;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ApiTokenForm;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.EscoposTokenForm;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ExclusaoContaForm;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.ExclusaoContaStatus;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PerfilForm;
@@ -26,6 +29,8 @@ import br.com.chfb.imoveis.coreapi.service.ApiTokenService;
 import br.com.chfb.imoveis.coreapi.service.SolicitacaoExclusaoService;
 import br.com.chfb.imoveis.coreapi.service.UsuarioService;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 import jakarta.validation.Valid;
 
 /** Dados da própria conta e tokens da API aberta (qualquer perfil logado). */
@@ -86,6 +91,19 @@ public class ContaController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiTokenCriado criarToken(@Valid @RequestBody ApiTokenForm form, @AuthenticationPrincipal AuthUser u) {
         return tokens.criar(form, u);
+    }
+
+    /** Escopos que o usuário pode dar a um token de cada perfil que ele tem. */
+    @GetMapping("/tokens/escopos")
+    public Map<Perfil, Set<Permissao>> escoposToken(@AuthenticationPrincipal AuthUser u) {
+        return tokens.escoposDisponiveis(u);
+    }
+
+    /** Troca os escopos (permissões) de um token. */
+    @PutMapping("/tokens/{id}/escopos")
+    public ApiTokenDto alterarEscoposToken(@PathVariable Long id, @Valid @RequestBody EscoposTokenForm form,
+            @AuthenticationPrincipal AuthUser u) {
+        return tokens.alterarEscopos(id, form.escopos(), u);
     }
 
     @DeleteMapping("/tokens/{id}")

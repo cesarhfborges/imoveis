@@ -1,3 +1,5 @@
+import { rotuloEscopo } from './escopos-token';
+
 /**
  * Permissões dos administradores (espelho de backend `Permissao.java`). ADMINISTRADOR é a master: vale por todas.
  * O backend confere tudo (@HasPermission nos endpoints e AcessoUsuarios nas pessoas); aqui servem para mostrar só o
@@ -53,7 +55,10 @@ export type Permissao =
     | 'FINANCEIRAS_UPDATE'
     | 'FINANCEIRAS_DELETE'
     | 'CALENDARIO_INDEX'
-    | 'CALENDARIO_UPDATE';
+    | 'CALENDARIO_UPDATE'
+    /** só de token da API (escopos; ver escopos-token.ts) */
+    | 'IMOVEIS_CONSULTA'
+    | 'IMOVEIS_CONTATO';
 
 export interface ItemPermissao {
     permissao: Permissao;
@@ -229,6 +234,7 @@ export const TODAS_PERMISSOES: Permissao[] = SECOES_PERMISSOES.flatMap((s) => s.
 /** Rótulo completo ("Clientes · Ver") para histórico e mensagens. */
 export function rotuloPermissao(p: string): string {
     if (p === 'ADMINISTRADOR') return 'Acesso total';
+    if (p === 'IMOVEIS_CONSULTA' || p === 'IMOVEIS_CONTATO') return rotuloEscopo(p) ?? p;
     for (const s of SECOES_PERMISSOES) {
         for (const g of s.grupos) {
             const i = g.itens.find((x) => x.permissao === p);

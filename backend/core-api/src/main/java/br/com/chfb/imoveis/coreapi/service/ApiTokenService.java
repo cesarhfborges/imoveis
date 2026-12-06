@@ -6,8 +6,11 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,9 +27,11 @@ import br.com.chfb.imoveis.coreapi.entity.EventoConta;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.coreapi.repository.ApiTokenRepository;
 import br.com.chfb.imoveis.coreapi.repository.UsuarioRepository;
+import br.com.chfb.imoveis.sharedkernel.exception.BusinessException;
 import br.com.chfb.imoveis.sharedkernel.exception.ForbiddenException;
 import br.com.chfb.imoveis.sharedkernel.exception.NotFoundException;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+import br.com.chfb.imoveis.sharedkernel.security.EscoposToken;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
 import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 
@@ -50,7 +55,68 @@ public class ApiTokenService {
 
     @Transactional(readOnly = true)
     public List<ApiTokenDto> listar(AuthUser u) {
-        return tokens.findByUsuarioIdAndRevogadoFalseOrderByCriadoEmDesc(u.id()).stream().map(ApiTokenDto::of).toList();
+        return tokens.findByUsuarioIdAndRevogadoFalseOrderByCriadoEmDesc(u.id()).stream().map(this::dto).toList();
+    }
+
+    /** Escopos que o usuário pode dar a um token de cada perfil que ele tem (corretor e/ou administrador). */
+    @Transactional(readOnly = true)
+    public Map<Perfil, Set<Permissao>> escoposDisponiveis(AuthUser u) {
+        Usuario usuario = usuarios.findById(u.id()).orElseThrow(() -> new NotFoundException("Usuário não encontrado"));
+        Map<Perfil, Set<Permissao>> m = new EnumMap<>(Perfil.class);
+        for (Perfil p : List.of(Perfil.CORRETOR, Perfil.ADMIN)) {
+            if (usuario.perfisPermitidos().contains(p)) {
+                m.put(p, EscoposToken.disponiveis(p, usuario.permissoesEfetivas()));
+            }
+        }
+        return m;
+    }
+
+    /** Troca os escopos de um token; só entre os que o dono pode dar hoje. */
+    @Transactional
+    public ApiTokenDto alterarEscopos(Long id, Set<Permissao> escopos, AuthUser u) {
+        ApiToken t = doDono(id, u);
+        if (t.isRevogado()) {
+            throw new BusinessException(422, "Este token foi revogado.");
+        }
+        Set<Permissao> novos = conferirEscopos(t.getUsuario(), t.getPerfil(), escopos);
+        Set<Permissao> entram = EnumSet.noneOf(Permissao.class);
+        entram.addAll(novos);
+        entram.removeAll(t.getEscopos());
+        Set<Permissao> saem = EnumSet.noneOf(Permissao.class);
+        saem.addAll(t.getEscopos());
+        saem.removeAll(novos);
+        if (!entram.isEmpty() || !saem.isEmpty()) {
+            t.getEscopos().clear();
+            t.getEscopos().addAll(novos);
+            auditoria.registrar(t.getUsuario(), u, EventoConta.TOKEN_ALTERADO,
+                    "Permissões do token \"" + t.getNome() + "\" alteradas", DetalhesAuditoria.permissoes(entram, saem));
+        }
+        return dto(t);
+    }
+
+    private ApiToken doDono(Long id, AuthUser u) {
+        ApiToken t = tokens.findById(id).orElseThrow(() -> new NotFoundException("Token não encontrado"));
+        if (!t.getUsuario().getId().equals(u.id())) {
+            throw new ForbiddenException("Token de outro usuário");
+        }
+        return t;
+    }
+
+    /** Escopos pedidos ⊆ o que o dono pode dar a um token deste perfil (senão 403 com os que sobram). */
+    static Set<Permissao> conferirEscopos(Usuario dono, Perfil perfil, Set<Permissao> pedidos) {
+        if (pedidos == null || pedidos.isEmpty()) {
+            throw new BusinessException("Escolha pelo menos uma permissão para o token");
+        }
+        Set<Permissao> podem = EscoposToken.disponiveis(perfil, dono.permissoesEfetivas());
+        List<String> sobram = pedidos.stream().filter(p -> !podem.contains(p)).map(Enum::name).sorted().toList();
+        if (!sobram.isEmpty()) {
+            throw new ForbiddenException("Você não pode dar a este token: " + String.join(", ", sobram) + ".");
+        }
+        return EnumSet.copyOf(pedidos);
+    }
+
+    private ApiTokenDto dto(ApiToken t) {
+        return ApiTokenDto.of(t, EscoposToken.efetivos(t.getEscopos(), t.getPerfil(), t.getUsuario().permissoesEfetivas()));
     }
 
     @Transactional
@@ -62,8 +128,10 @@ public class ApiTokenService {
         if (!usuario.perfisPermitidos().contains(form.perfil())) {
             throw new ForbiddenException("Você não possui o perfil " + form.perfil());
         }
+        Set<Permissao> escopos = conferirEscopos(usuario, form.perfil(), form.escopos());
         String valor = gerar();
         ApiToken t = new ApiToken();
+        t.setEscopos(escopos);
         t.setUsuario(usuario);
         t.setNome(form.nome().trim());
         t.setPerfil(form.perfil());
@@ -74,20 +142,18 @@ public class ApiTokenService {
         }
         ApiToken salvo = tokens.save(t);
         auditoria.registrar(usuario, u, EventoConta.TOKEN_CRIADO, "Token da API \"" + salvo.getNome() + "\" criado",
-                DetalhesAuditoria.campos(List.of(new Alteracao("Nome", null, salvo.getNome()),
+                new DetalhesAuditoria(List.of(new Alteracao("Nome", null, salvo.getNome()),
                         new Alteracao("Perfil", null, salvo.getPerfil().name()),
                         new Alteracao("Prefixo", null, salvo.getPrefixo() + "…"),
                         new Alteracao("Validade", null, salvo.getExpiraEm() == null ? "Sem validade"
-                                : form.validadeDias() + " dias"))));
-        return new ApiTokenCriado(ApiTokenDto.of(salvo), valor);
+                                : form.validadeDias() + " dias")),
+                        escopos.stream().map(Enum::name).sorted().toList(), null, null));
+        return new ApiTokenCriado(dto(salvo), valor);
     }
 
     @Transactional
     public void revogar(Long id, AuthUser u) {
-        ApiToken t = tokens.findById(id).orElseThrow(() -> new NotFoundException("Token não encontrado"));
-        if (!t.getUsuario().getId().equals(u.id())) {
-            throw new ForbiddenException("Token de outro usuário");
-        }
+        ApiToken t = doDono(id, u);
         if (!t.isRevogado()) {
             t.setRevogado(true);
             auditoria.registrar(t.getUsuario(), u, EventoConta.TOKEN_REVOGADO,
@@ -95,7 +161,7 @@ public class ApiTokenService {
         }
     }
 
-    /** Token válido: o usuário e, se o token for de ADMIN, as permissões efetivas do dono (lidas agora). */
+    /** Token válido: o usuário (com o perfil do token) e o que o token vale agora (escopos ∩ o que o dono pode). */
     public record TokenValido(AuthUser usuario, Set<Permissao> permissoes) {
     }
 
@@ -117,7 +183,7 @@ public class ApiTokenService {
                     }
                     Usuario us = t.getUsuario();
                     return new TokenValido(new AuthUser(us.getId(), us.getNome(), us.getEmail(), t.getPerfil(), AuthUser.VIA_TOKEN),
-                            us.permissoesEfetivas());
+                            EscoposToken.efetivos(t.getEscopos(), t.getPerfil(), us.permissoesEfetivas()));
                 });
     }
 

@@ -26,8 +26,10 @@ class OpenApiConfigTest {
 
     @Test
     void textoDasPermissoes() {
-        assertEquals("**Permissão:** `ADMINISTRADOR` (acesso total).", OpenApiConfig.textoPermissao(null));
-        assertEquals("**Permissão:** `X_LIST` ou `Y_LIST` **e** `X_DELETE` (ou `ADMINISTRADOR`).",
-                OpenApiConfig.textoPermissao(List.of("X_LIST ou Y_LIST", "X_DELETE")));
+        assertEquals("**Permissão do token:** nenhum token tem acesso a esta rota.", OpenApiConfig.textoPermissao(null, false));
+        assertEquals("**Permissão do token:** `X_LIST` ou `Y_LIST` **e** `X_DELETE`.",
+                OpenApiConfig.textoPermissao(List.of("X_LIST ou Y_LIST", "X_DELETE"), false));
+        assertEquals("**Permissão do token:** `X_LIST` (e o dono do token precisa tê-la no painel).",
+                OpenApiConfig.textoPermissao(List.of("X_LIST"), true));
     }
 }
