@@ -199,6 +199,25 @@ const MAX_SOBRE = 2000;
                                         <small id="pf-doc-erro" class="text-red-600">{{ erroDoc() }}</small>
                                     }
                                 </div>
+                            } @else {
+                                <div class="flex flex-col gap-2">
+                                    <label for="pf-doc">CPF <span class="text-muted-color font-normal">(opcional)</span></label>
+                                    <p-inputmask
+                                        inputId="pf-doc"
+                                        formControlName="documento"
+                                        mask="999.999.999-99"
+                                        [unmask]="true"
+                                        [autoClear]="false"
+                                        inputmode="numeric"
+                                        [fluid]="true"
+                                        [invalid]="invalido('documento')"
+                                        placeholder="123.456.789-09"
+                                        [attr.aria-describedby]="invalido('documento') ? 'pf-doc-erro' : null"
+                                    />
+                                    @if (invalido('documento')) {
+                                        <small id="pf-doc-erro" class="text-red-600">{{ erroDoc() }}</small>
+                                    }
+                                </div>
                             }
                         </div>
                     </section>
@@ -789,10 +808,19 @@ export class PerfilPage {
         });
     }
 
-    /** CPF/CNPJ do anunciante: obrigatório se já havia um ou se trocou o tipo; o gravado sem mudança não é revalidado. */
+    /**
+     * CPF/CNPJ do anunciante: obrigatório se já havia um ou se trocou o tipo; o gravado sem mudança não é revalidado.
+     * Cliente: CPF opcional (em branco apaga).
+     */
     private validarDocumento(c: AbstractControl): ValidationErrors | null {
         const u = this.usuario();
-        if (!u?.papeis.includes('CORRETOR')) return null;
+        if (!u) return null;
+        if (!u.papeis.includes('CORRETOR')) {
+            const cpf = digitos(c.value);
+            if (!cpf || cpf === u.documento) return null;
+            if (cpf.length < 11) return { incompleto: true };
+            return documentoValido(cpf, false) ? null : { documento: true };
+        }
         const tipo = this.dados?.controls.tipoAnunciante.value ?? 'CORRETOR';
         const tipoMudou = tipo !== (u.tipoAnunciante ?? 'CORRETOR');
         const d = digitos(c.value);
@@ -920,7 +948,7 @@ export class PerfilPage {
             perfilPublico: this.anunciante() && v.perfilPublico,
             capaUrl: this.anunciante() ? v.capaUrl : null,
             tipoAnunciante: this.anunciante() ? v.tipoAnunciante : null,
-            documento: this.anunciante() ? digitos(v.documento) || null : null
+            documento: digitos(v.documento) || null
         };
         this.salvando.set(true);
         this.conta.salvarPerfil(form).subscribe({

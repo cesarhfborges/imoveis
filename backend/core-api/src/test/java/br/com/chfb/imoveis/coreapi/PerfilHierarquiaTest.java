@@ -17,8 +17,13 @@ class PerfilHierarquiaTest {
     }
 
     @Test
-    void corretorEntraComoCorretorOuCliente() {
-        assertEquals(EnumSet.of(Perfil.CORRETOR, Perfil.CLIENTE), Perfil.permitidosPara(Set.of(Perfil.CORRETOR)));
+    void corretorEntraSoComoCorretor() {
+        assertEquals(EnumSet.of(Perfil.CORRETOR), Perfil.permitidosPara(Set.of(Perfil.CORRETOR)));
+    }
+
+    @Test
+    void cadastroAntigoDeCorretorComPapelDeClienteNaoEntraComoCliente() {
+        assertEquals(EnumSet.of(Perfil.CORRETOR), Perfil.permitidosPara(Set.of(Perfil.CLIENTE, Perfil.CORRETOR)));
     }
 
     @Test

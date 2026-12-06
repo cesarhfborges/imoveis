@@ -5,10 +5,10 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Perfis de acesso. Funcionam em hierarquia para o login:
+ * Perfis de acesso. Regras para o login:
  * <ul>
  *     <li>ADMIN pode entrar como ADMIN, CORRETOR ou CLIENTE;</li>
- *     <li>CORRETOR pode entrar como CORRETOR ou CLIENTE;</li>
+ *     <li>CORRETOR (corretor ou imobiliária) entra apenas como CORRETOR: conta de anunciante não é conta de cliente;</li>
  *     <li>CLIENTE entra apenas como CLIENTE.</li>
  * </ul>
  * A sessão (ou o token) carrega somente o perfil escolhido no login.
@@ -30,12 +30,13 @@ public enum Perfil {
         }
         if (papeis.contains(ADMIN)) {
             permitidos.addAll(EnumSet.allOf(Perfil.class));
+            return permitidos;
         }
+        // anunciante (corretor/imobiliária) e cliente são contas separadas: o papel CORRETOR exclui o de cliente,
+        // mesmo que um cadastro antigo ainda traga os dois
         if (papeis.contains(CORRETOR)) {
             permitidos.add(CORRETOR);
-            permitidos.add(CLIENTE);
-        }
-        if (papeis.contains(CLIENTE)) {
+        } else if (papeis.contains(CLIENTE)) {
             permitidos.add(CLIENTE);
         }
         return permitidos;

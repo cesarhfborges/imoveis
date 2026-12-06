@@ -84,10 +84,10 @@ public class DataSeeder implements ApplicationRunner {
         }
         Usuario corretor = usuarios.findByEmailIgnoreCase("corretor@imoveis.local").orElseGet(() -> usuario(
                 "Corretora Exemplo", "corretor@imoveis.local", "corretor123",
-                EnumSet.of(Perfil.CLIENTE, Perfil.CORRETOR), "12345-F"));
+                EnumSet.of(Perfil.CORRETOR), "12345-F"));
         Usuario corretor2 = usuarios.findByEmailIgnoreCase("imobiliaria@imoveis.local").orElseGet(() -> usuario(
                 "Imobiliária Modelo", "imobiliaria@imoveis.local", "corretor123",
-                EnumSet.of(Perfil.CLIENTE, Perfil.CORRETOR), "J-0420"));
+                EnumSet.of(Perfil.CORRETOR), "J-0420"));
         if (!usuarios.existsByEmailIgnoreCase("cliente@imoveis.local")) {
             usuario("Cliente Exemplo", "cliente@imoveis.local", "cliente123", EnumSet.of(Perfil.CLIENTE), null);
         }

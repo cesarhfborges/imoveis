@@ -65,7 +65,7 @@ Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIG
 | Papel do usuário | Pode entrar como |
 |---|---|
 | Cliente | Cliente |
-| Corretor | Corretor, Cliente |
+| Corretor (corretor ou imobiliária) | Corretor — conta de anunciante não entra como cliente |
 | Administrador | Administrador, Corretor, Cliente |
 
 - `/conta/login` (front) aceita **Cliente** ou **Corretor**; o perfil **Administrador** só entra por `/admin/login` (`area: "admin"`).

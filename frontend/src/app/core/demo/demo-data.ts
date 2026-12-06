@@ -243,7 +243,7 @@ export function criarDemoDb(): DemoDb {
             tipoAnunciante: 'CORRETOR',
             fotoUrl: null,
             ativo: true,
-            papeis: ['CORRETOR', 'CLIENTE'],
+            papeis: ['CORRETOR'],
             ultimoAcesso: null,
             criadoEm: new Date(agora - 60 * dia).toISOString()
         },
@@ -258,7 +258,7 @@ export function criarDemoDb(): DemoDb {
             tipoAnunciante: 'IMOBILIARIA',
             fotoUrl: null,
             ativo: true,
-            papeis: ['CORRETOR', 'CLIENTE'],
+            papeis: ['CORRETOR'],
             ultimoAcesso: null,
             criadoEm: new Date(agora - 45 * dia).toISOString()
         },

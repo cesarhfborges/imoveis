@@ -29,7 +29,7 @@ import { SeletorHorario } from './seletor-horario';
                 <div class="flex flex-col items-center text-center gap-3 py-4">
                     <i class="pi pi-sync text-4xl text-primary" aria-hidden="true"></i>
                     <p class="m-0">
-                        Você está como <strong>{{ auth.perfil() === 'ADMIN' ? 'administrador' : 'corretor' }}</strong>. Visitas são pedidas como cliente, e ficam em <strong>Minhas visitas</strong>.
+                        Você está como <strong>{{ auth.perfil() === 'ADMIN' ? 'administrador' : 'corretor' }}</strong>. Visitas são pedidas por contas de cliente, e ficam em <strong>Minhas visitas</strong>.
                     </p>
                     @if (auth.sessao().perfisDisponiveis.includes('CLIENTE') && auth.perfil() === 'CORRETOR') {
                         <p-button label="Entrar como cliente" icon="pi pi-sync" [loading]="trocando()" (onClick)="entrarComoCliente()" />

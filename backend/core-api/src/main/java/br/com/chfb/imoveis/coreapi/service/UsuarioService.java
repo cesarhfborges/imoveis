@@ -135,11 +135,8 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setSenhaHash(encoder.encode(senha));
         u.setTelefone(telefone);
         u.setCreci(creci);
-        EnumSet<Perfil> papeis = EnumSet.of(Perfil.CLIENTE);
-        if (tipo == Perfil.CORRETOR) {
-            papeis.add(Perfil.CORRETOR);
-        }
-        u.setPapeis(papeis);
+        // conta de anunciante (corretor/imobiliária) e de cliente são separadas
+        u.setPapeis(EnumSet.of(tipo == Perfil.CORRETOR ? Perfil.CORRETOR : Perfil.CLIENTE));
         return usuarios.save(u);
     }
 
@@ -184,6 +181,8 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
             }
             u.setPerfilPublico(querPublico);
         } else {
+            // cliente: CPF opcional (em branco apaga)
+            aplicarCpfCliente(u, form.documento());
             u.setPerfilPublico(false);
         }
         return UsuarioDto.of(u);
@@ -237,6 +236,15 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         if (!"IMOBILIARIA".equals(novoTipo)) {
             u.setRazaoSocial(null);
         }
+    }
+
+    /** CPF opcional da conta de cliente: em branco fica sem CPF; só valida os dígitos quando muda. */
+    static void aplicarCpfCliente(Usuario u, String documento) {
+        String doc = Digitos.somente(documento);
+        if (doc != null && !doc.equals(u.getDocumento()) && !DocumentoFiscal.cpfValido(doc)) {
+            throw new BusinessException("CPF inválido. Confira os números.");
+        }
+        u.setDocumento(doc);
     }
 
     private static boolean vazio(String v) {
@@ -332,7 +340,12 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setAtivo(f.ativo());
         EnumSet<Perfil> papeis = EnumSet.noneOf(Perfil.class);
         papeis.addAll(f.papeis());
-        papeis.add(Perfil.CLIENTE);
+        // conta de anunciante não é conta de cliente; as demais sempre têm o papel de cliente
+        if (papeis.contains(Perfil.CORRETOR)) {
+            papeis.remove(Perfil.CLIENTE);
+        } else {
+            papeis.add(Perfil.CLIENTE);
+        }
         u.getPapeis().clear();
         u.getPapeis().addAll(papeis);
     }

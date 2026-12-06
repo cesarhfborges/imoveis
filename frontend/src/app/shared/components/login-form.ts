@@ -124,7 +124,7 @@ export class LoginForm {
 
     perfis: { label: string; value: Perfil; icone: string; dica: string }[] = [
         { label: 'Cliente', value: 'CLIENTE', icone: 'pi-heart', dica: 'Para salvar favoritos, comparar imóveis e falar com anunciantes.' },
-        { label: 'Corretor', value: 'CORRETOR', icone: 'pi-building', dica: 'Para publicar e gerenciar anúncios e responder contatos.' }
+        { label: 'Corretor ou imobiliária', value: 'CORRETOR', icone: 'pi-building', dica: 'Para publicar e gerenciar anúncios e responder contatos. Conta de anunciante não entra como cliente.' }
     ];
 
 
@@ -160,7 +160,6 @@ export class LoginForm {
             { rotulo: 'Cliente', descricao: 'favoritos', email: 'cliente@imoveis.local', senha: 'cliente123', perfil: 'CLIENTE' },
             { rotulo: 'Corretor', descricao: 'meus anúncios', email: 'corretor@imoveis.local', senha: 'corretor123', perfil: 'CORRETOR' },
             { rotulo: 'Imobiliária', descricao: 'outro anunciante', email: 'imobiliaria@imoveis.local', senha: 'corretor123', perfil: 'CORRETOR' },
-            { rotulo: 'Corretor entrando como cliente', descricao: 'mesma conta, outro perfil', email: 'corretor@imoveis.local', senha: 'corretor123', perfil: 'CLIENTE' },
             { rotulo: 'Administrador entrando como corretor', descricao: 'admin também é corretor', email: 'admin@imoveis.local', senha: 'admin12345', perfil: 'CORRETOR' }
         ];
     }

@@ -63,6 +63,22 @@ class DocumentoAnuncianteTest {
         assertEquals("00000000001", u.getDocumento());
     }
 
+    @Test
+    void clienteInformaCpfOpcional() {
+        Usuario u = new Usuario();
+        UsuarioService.aplicarCpfCliente(u, "529.982.247-25");
+        assertEquals("52998224725", u.getDocumento());
+        UsuarioService.aplicarCpfCliente(u, "");
+        assertNull(u.getDocumento());
+    }
+
+    @Test
+    void clienteComCpfInvalidoOuCnpjERecusado() {
+        Usuario u = new Usuario();
+        assertThrows(BusinessException.class, () -> UsuarioService.aplicarCpfCliente(u, "529.982.247-26"));
+        assertThrows(BusinessException.class, () -> UsuarioService.aplicarCpfCliente(u, "11.222.333/0001-81"));
+    }
+
     private static Usuario corretor(String documento) {
         Usuario u = new Usuario();
         u.setTipoAnunciante("CORRETOR");

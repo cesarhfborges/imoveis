@@ -62,7 +62,12 @@ import { PainelCliente } from '@/app/conta/components/painel-cliente';
         <div class="card mt-6">
             <h2 class="text-lg font-semibold mt-0">Seus perfis de acesso</h2>
             <p class="text-muted-color">
-                Com esta conta você pode entrar como: <strong>{{ perfisTexto() }}</strong>. Use o menu do usuário, no topo, para trocar entre cliente e corretor.
+                Com esta conta você pode entrar como: <strong>{{ perfisTexto() }}</strong>.
+                @if (auth.sessao().perfisDisponiveis.length > 1) {
+                    Use o menu do usuário, no topo, para trocar de perfil.
+                } @else if (auth.isCorretor()) {
+                    Contas de corretor e imobiliária são só para anunciar; para usar o site como cliente, crie uma conta de cliente com outro e-mail.
+                }
             </p>
             @if (!auth.sessao().perfisDisponiveis.includes('CORRETOR')) {
                 <p class="mb-0">É corretor ou imobiliária? <a routerLink="/anunciar" class="text-primary font-semibold hover:underline">Saiba como anunciar</a>.</p>

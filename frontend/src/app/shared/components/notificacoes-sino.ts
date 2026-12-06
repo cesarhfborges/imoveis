@@ -20,12 +20,16 @@ import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
         <button type="button" [class]="'relative ' + botaoClasse()" (click)="alternar($event)" [attr.aria-label]="rotulo()" aria-haspopup="dialog" [attr.aria-expanded]="aberto()">
             <i class="pi pi-bell" [class.sino-tocando]="tocando()" aria-hidden="true"></i>
             @if (servico.naoLidas() > 0) {
-                <span
-                    class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[1.15rem] h-[1.15rem] px-1 rounded-full bg-red-700 text-white text-[0.68rem] font-bold leading-none ring-2 ring-[var(--p-content-background)]"
-                    aria-hidden="true"
-                >
-                    {{ servico.naoLidas() > 99 ? '99+' : servico.naoLidas() }}
-                </span>
+                <!--
+                    Selo em SVG: círculo, contorno e número no mesmo desenho, então o número fica sempre no centro (em HTML o
+                    fundo é suavizado em meio pixel e o texto encaixa no pixel inteiro, e o número parecia torto). De quebra,
+                    não é um span, que o tema do painel esconde dentro de .layout-topbar-action.
+                -->
+                <svg class="sino-selo" [attr.width]="selo().largura" height="20" [attr.viewBox]="'0 0 ' + selo().largura + ' 20'" aria-hidden="true" focusable="false">
+                    <rect [attr.width]="selo().largura" height="20" rx="10" class="sino-selo__contorno" />
+                    <rect x="2" y="2" [attr.width]="selo().largura - 4" height="16" rx="8" class="sino-selo__fundo" />
+                    <text [attr.x]="selo().largura / 2" y="10" text-anchor="middle" dominant-baseline="central" class="sino-selo__numero">{{ selo().texto }}</text>
+                </svg>
             }
         </button>
 
@@ -82,6 +86,25 @@ import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
         </p-popover>
     `,
     styles: `
+        .sino-selo {
+            position: absolute;
+            top: -2px;
+            right: -4px;
+            pointer-events: none;
+        }
+        .sino-selo__contorno {
+            fill: var(--p-content-background);
+        }
+        .sino-selo__fundo {
+            fill: var(--p-red-700, #b91c1c);
+        }
+        .sino-selo__numero {
+            fill: #fff;
+            font-family: inherit;
+            font-size: 10.5px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
         .sino-tocando {
             display: inline-block;
             animation: sino-tocar 0.9s ease-in-out;
@@ -146,6 +169,13 @@ export class NotificacoesSino {
             }
         });
     }
+
+    /** Texto e largura do selo: um dígito é um círculo; mais dígitos (ou 99+) alargam em pílula. */
+    selo = computed(() => {
+        const n = this.servico.naoLidas();
+        const texto = n > 99 ? '99+' : String(n);
+        return { texto, largura: 20 + Math.max(0, texto.length - 1) * 6 };
+    });
 
     rotulo = computed(() => (this.servico.naoLidas() ? `Notificações: ${this.servico.naoLidas()} não lidas` : 'Notificações'));
 

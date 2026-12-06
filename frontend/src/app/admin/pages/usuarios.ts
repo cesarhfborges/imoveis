@@ -150,7 +150,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                         <label class="flex items-center gap-2"><p-checkbox [binary]="true" [formControl]="form.controls.corretor" inputId="us-cor" /> Corretor</label>
                         <label class="flex items-center gap-2"><p-checkbox [binary]="true" [formControl]="form.controls.admin" inputId="us-adm" /> Administrador</label>
                     </div>
-                    <p class="text-xs text-muted-color mt-2 mb-0">Todo usuário é cliente. Corretor também entra como cliente; administrador entra como admin, corretor e cliente.</p>
+                    <p class="text-xs text-muted-color mt-2 mb-0">Sem o papel de corretor, a conta é de cliente. Corretor (ou imobiliária) entra só como corretor, nunca como cliente; administrador entra como admin, corretor e cliente.</p>
                 </fieldset>
                 @if (ehCorretor()) {
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -346,8 +346,8 @@ export class UsuariosPage {
             this.msg.add({ severity: 'warn', summary: 'Confira os dados', detail: docInvalido ? (this.erroDoc() ?? '') : 'Nome, e-mail válido e senha com pelo menos 8 caracteres.' });
             return;
         }
-        const papeis: Perfil[] = ['CLIENTE'];
-        if (v.corretor) papeis.push('CORRETOR');
+        // conta de anunciante (corretor/imobiliária) não é conta de cliente
+        const papeis: Perfil[] = [v.corretor ? 'CORRETOR' : 'CLIENTE'];
         if (v.admin) papeis.push('ADMIN');
         const dto = {
             nome: v.nome,

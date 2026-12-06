@@ -32,7 +32,7 @@ public final class ContaDtos {
      * @param regioesAtuacao bairros/regiões em que atua, separados por vírgula
      * @param atuandoDesde   ano em que começou a atuar
      * @param tipoAnunciante anunciantes: CORRETOR (CPF) ou IMOBILIARIA (CNPJ); nulo mantém o atual
-     * @param documento      anunciantes: CPF ou CNPJ conforme o tipo; vazio mantém o atual
+     * @param documento      anunciantes: CPF ou CNPJ conforme o tipo, vazio mantém o atual; clientes: CPF opcional, vazio apaga
      */
     public record PerfilForm(@NotBlank @Size(max = 120) String nome, @Size(max = 30) String telefone,
             @Size(max = 30) String creci, @Size(max = 500) String fotoUrl,

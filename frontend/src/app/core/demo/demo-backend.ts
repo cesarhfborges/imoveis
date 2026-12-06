@@ -28,11 +28,21 @@ export class DemoError {
 const DB_KEY = 'imoveis.demo.db';
 const SESSAO_KEY = 'imoveis.demo.sessao';
 
+/** Papéis gravados pelo admin: corretor perde o de cliente; as demais contas sempre têm o de cliente (como no backend). */
+function papeisDoAdmin(papeis: Perfil[] | undefined): Perfil[] {
+    const s = new Set<Perfil>(papeis ?? []);
+    if (s.has('CORRETOR')) s.delete('CLIENTE');
+    else s.add('CLIENTE');
+    return Array.from(s);
+}
+
 function permitidos(papeis: Perfil[]): Perfil[] {
     const s = new Set<Perfil>();
+    // igual ao backend (Perfil.permitidosPara): admin entra como todos; corretor/imobiliária só como corretor, mesmo
+    // que um cadastro antigo guardado no navegador ainda traga o papel de cliente
     if (papeis.includes('ADMIN')) ['ADMIN', 'CORRETOR', 'CLIENTE'].forEach((p) => s.add(p as Perfil));
-    if (papeis.includes('CORRETOR')) ['CORRETOR', 'CLIENTE'].forEach((p) => s.add(p as Perfil));
-    if (papeis.includes('CLIENTE')) s.add('CLIENTE');
+    else if (papeis.includes('CORRETOR')) s.add('CORRETOR');
+    else if (papeis.includes('CLIENTE')) s.add('CLIENTE');
     return (['CLIENTE', 'CORRETOR', 'ADMIN'] as Perfil[]).filter((p) => s.has(p));
 }
 
@@ -426,11 +436,11 @@ export class DemoBackend {
             senha: b.senha,
             telefone: b.telefone ?? null,
             creci: b.creci ?? null,
-            documento: b.documento ?? null,
+            documento: b.tipo === 'CORRETOR' ? (b.documento ?? null) : this.cpfCliente(null, b.documento),
             tipoAnunciante: b.tipo === 'CORRETOR' ? (b.tipoAnunciante ?? 'CORRETOR') : null,
             fotoUrl: null,
             ativo: true,
-            papeis: b.tipo === 'CORRETOR' ? ['CORRETOR', 'CLIENTE'] : ['CLIENTE'],
+            papeis: b.tipo === 'CORRETOR' ? ['CORRETOR'] : ['CLIENTE'],
             ultimoAcesso: new Date().toISOString(),
             criadoEm: new Date().toISOString()
         };
@@ -737,6 +747,13 @@ export class DemoBackend {
     }
 
     /** Espelha UsuarioService.aplicarDocumento: CPF para corretor, CNPJ para imobiliária; só valida o que mudou. */
+    /** CPF opcional da conta de cliente (como no backend): em branco fica sem CPF; só valida quando muda. */
+    private cpfCliente(atual: string | null, documento: string | null | undefined): string | null {
+        const doc = String(documento ?? '').replace(/\D/g, '') || null;
+        if (doc && doc !== atual && !documentoValido(doc, false)) throw new DemoError(400, 'CPF inválido. Confira os números.');
+        return doc;
+    }
+
     private documentoAnunciante(u: { documento: string | null; tipoAnunciante: string | null }, tipo: TipoAnunciante | null | undefined, documento: string | null | undefined, vazioMantem: boolean) {
         const novoTipo: TipoAnunciante = tipo ?? (u.tipoAnunciante === 'IMOBILIARIA' ? 'IMOBILIARIA' : 'CORRETOR');
         let doc: string | null = String(documento ?? '').replace(/\D/g, '') || null;
@@ -857,6 +874,8 @@ export class DemoBackend {
                 const novo = { ...u, ...resto, perfilPublico: anunciante && !!b.perfilPublico };
                 // documento em branco mantém o atual: o anunciante corrige, mas não apaga o CPF/CNPJ
                 if (anunciante) Object.assign(novo, this.documentoAnunciante(u, tipoAnunciante, documento, true));
+                // cliente: CPF opcional (em branco apaga)
+                else novo.documento = this.cpfCliente(u.documento, documento);
                 if (novo.perfilPublico) {
                     const faltando = pendenciasPerfilPublico({ ...novo, imobiliaria: novo.tipoAnunciante === 'IMOBILIARIA', nome: novo.nome ?? '', razaoSocial: novo.razaoSocial ?? '', creci: novo.creci ?? '', sobre: novo.sobre ?? '', cep: novo.cep ?? '', logradouro: novo.logradouro ?? '', numero: novo.numero ?? '', bairro: novo.bairro ?? '', cidade: novo.cidade ?? '', creciUf: novo.creciUf ?? null, uf: novo.uf ?? null, latitude: novo.latitude ?? null, longitude: novo.longitude ?? null, whatsapp: novo.whatsapp ?? null });
                     if (faltando.length) throw new DemoError(422, 'Para deixar o perfil público, complete: ' + faltando.join(', ').toLowerCase() + '.');
@@ -1458,7 +1477,7 @@ export class DemoBackend {
                 ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante({ documento: null, tipoAnunciante: null }, b.tipoAnunciante, b.documento, false) : {}),
                 fotoUrl: null,
                 ativo: b.ativo !== false,
-                papeis: Array.from(new Set<Perfil>([...(b.papeis ?? []), 'CLIENTE'])),
+                papeis: papeisDoAdmin(b.papeis),
                 ultimoAcesso: null,
                 criadoEm: new Date().toISOString()
             };
@@ -1499,7 +1518,7 @@ export class DemoBackend {
                     telefone: b.telefone ?? null,
                     creci: b.creci ?? null,
                     ativo: !!b.ativo,
-                    papeis: Array.from(new Set<Perfil>([...(b.papeis ?? []), 'CLIENTE'])),
+                    papeis: papeisDoAdmin(b.papeis),
                     ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : {})
                 });
                 if (b.senha) u.senha = b.senha;

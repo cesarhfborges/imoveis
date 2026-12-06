@@ -6,8 +6,8 @@ e também pelo **modo demonstração** do front (quando a API não responde). Nu
 | Perfil | E-mail | Senha | Onde entrar | Pode entrar como |
 |---|---|---|---|---|
 | Administrador | `admin@imoveis.local` | `admin12345` | `/admin/login` (admin) ou `/conta/login` (corretor/cliente) | Admin, Corretor, Cliente |
-| Corretor | `corretor@imoveis.local` | `corretor123` | `/conta/login` | Corretor, Cliente |
-| Imobiliária | `imobiliaria@imoveis.local` | `corretor123` | `/conta/login` | Corretor, Cliente |
+| Corretor | `corretor@imoveis.local` | `corretor123` | `/conta/login` | Corretor (não entra como cliente) |
+| Imobiliária | `imobiliaria@imoveis.local` | `corretor123` | `/conta/login` | Corretor (não entra como cliente) |
 | Cliente | `cliente@imoveis.local` | `cliente123` | `/conta/login` | Cliente |
 
 Na tela de login (em `ng serve`/desenvolvimento e no modo demonstração) aparece o quadro **Usuários de teste**: um clique preenche e entra.

@@ -25,6 +25,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
  * Cadastro de conta.
  *  - modo "escolha": a pessoa marca se é cliente ou corretor/imobiliária (/conta/cadastro);
  *  - modo "anunciante": só corretor ou imobiliária, com CPF/CNPJ e CRECI (/anunciar).
+ *  - cliente: CPF opcional.
  * Com a regra "Cadastro de corretores e imobiliárias pelo site" desligada, o modo "escolha" vira só cadastro de
  * cliente (a opção de anunciar nem aparece); o /anunciar mostra o aviso de cadastro fechado sem usar este formulário.
  *
@@ -108,6 +109,26 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
                     <small id="cd-email-erro" class="text-red-600 dark:text-red-400">{{ erroCampo('email') }}</small>
                 }
             </div>
+            @if (!anunciante()) {
+                <div class="flex flex-col gap-2 min-w-0">
+                    <label for="cd-doc" class="font-medium">CPF <span class="text-muted-color font-normal">(opcional)</span></label>
+                    <p-inputmask
+                        inputId="cd-doc"
+                        formControlName="documento"
+                        mask="999.999.999-99"
+                        [unmask]="true"
+                        [autoClear]="false"
+                        inputmode="numeric"
+                        [fluid]="true"
+                        [invalid]="invalido('documento')"
+                        placeholder="123.456.789-09"
+                        [attr.aria-describedby]="invalido('documento') ? 'cd-doc-erro' : null"
+                    />
+                    @if (invalido('documento')) {
+                        <small id="cd-doc-erro" class="text-red-600 dark:text-red-400">{{ erroCampo('documento') }}</small>
+                    }
+                </div>
+            }
             <div class="flex flex-col gap-2 min-w-0">
                 <label for="cd-tel" class="font-medium">
                     Celular
@@ -265,11 +286,11 @@ export class CadastroForm {
     };
 
     constructor() {
-        // documento, CRECI e celular só são obrigatórios para anunciante
+        // documento, CRECI e celular só são obrigatórios para anunciante; o cliente pode informar o CPF, se quiser
         effect(() => {
             const anunciante = this.anunciante();
             const c = this.form.controls;
-            c.documento.setValidators(anunciante ? [Validators.required, this.validarDocumento] : []);
+            c.documento.setValidators(anunciante ? [Validators.required, this.validarDocumento] : [this.validarDocumento]);
             c.creci.setValidators(anunciante ? [Validators.required, Validators.maxLength(30)] : []);
             c.telefone.setValidators(anunciante ? [Validators.required] : []);
             [c.documento, c.creci, c.telefone].forEach((x) => x.updateValueAndValidity({ emitEvent: false }));
@@ -334,7 +355,7 @@ export class CadastroForm {
                 telefone: v.telefone || null,
                 tipo: anunciante ? 'CORRETOR' : 'CLIENTE',
                 creci: anunciante ? v.creci.trim() : null,
-                documento: anunciante ? digitos(v.documento) : null,
+                documento: digitos(v.documento) || null,
                 tipoAnunciante: anunciante ? v.tipoAnunciante : null,
                 aceites: this.documentos().map((d) => ({ documentoId: d.id, versao: d.versao }))
             })

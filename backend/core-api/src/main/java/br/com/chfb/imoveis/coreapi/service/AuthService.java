@@ -22,7 +22,8 @@ import br.com.chfb.imoveis.sharedkernel.security.Perfil;
 /**
  * Regras de login:
  * <ul>
- *     <li>área "conta" (/conta/login): entra como CLIENTE ou CORRETOR;</li>
+ *     <li>área "conta" (/conta/login): entra como CLIENTE ou CORRETOR — conta de cliente só como cliente, conta de
+ *     corretor/imobiliária só como corretor;</li>
  *     <li>área "admin" (/admin/login): entra somente como ADMIN;</li>
  *     <li>o perfil escolhido precisa estar entre os permitidos pela hierarquia do usuário.</li>
  * </ul>
@@ -63,7 +64,7 @@ public class AuthService {
             throw new ForbiddenException("Conta desativada. Fale com o suporte.");
         }
         if (!u.perfisPermitidos().contains(req.perfil())) {
-            throw new ForbiddenException("Sua conta não tem acesso como " + req.perfil().name().toLowerCase());
+            throw new ForbiddenException(semAcesso(u, req.perfil()));
         }
         u.setUltimoAcesso(Instant.now());
         return authUser(u, req.perfil());
@@ -87,12 +88,15 @@ public class AuthService {
             }
             u.setDocumento(req.documento());
             u.setTipoAnunciante(req.tipoAnunciante() == null ? "CORRETOR" : req.tipoAnunciante());
+        } else {
+            // cliente pode informar o CPF no cadastro, se quiser
+            UsuarioService.aplicarCpfCliente(u, req.documento());
         }
         u.setUltimoAcesso(Instant.now());
         return authUser(u, req.tipo());
     }
 
-    /** Troca entre CLIENTE e CORRETOR na mesma sessão (ADMIN só pela página /admin). */
+    /** Troca de perfil na mesma sessão, entre os permitidos à conta (ADMIN só pela página /admin). */
     @Transactional(readOnly = true)
     public AuthUser trocarPerfil(AuthUser atual, Perfil novo) {
         if (novo == Perfil.ADMIN) {
@@ -100,7 +104,7 @@ public class AuthService {
         }
         Usuario u = usuarioService.obter(atual.id());
         if (!u.isAtivo() || !u.perfisPermitidos().contains(novo)) {
-            throw new ForbiddenException("Sua conta não tem acesso como " + novo.name().toLowerCase());
+            throw new ForbiddenException(semAcesso(u, novo));
         }
         return authUser(u, novo);
     }
@@ -118,6 +122,16 @@ public class AuthService {
         return new Sessao(true,
                 new UsuarioSessao(u.getId(), u.getNome(), u.getEmail(), u.getTelefone(), u.getCreci(), u.getFotoUrl()),
                 auth.perfil(), perfis);
+    }
+
+    private static String semAcesso(Usuario u, Perfil perfil) {
+        if (perfil == Perfil.CLIENTE && u.getPapeis().contains(Perfil.CORRETOR)) {
+            return "Esta é uma conta de corretor ou imobiliária. Entre como corretor; para usar o site como cliente, crie uma conta de cliente com outro e-mail.";
+        }
+        if (perfil == Perfil.CORRETOR && !u.getPapeis().contains(Perfil.CORRETOR)) {
+            return "Esta é uma conta de cliente. Entre como cliente.";
+        }
+        return "Sua conta não tem acesso como " + perfil.name().toLowerCase();
     }
 
     private static AuthUser authUser(Usuario u, Perfil perfil) {

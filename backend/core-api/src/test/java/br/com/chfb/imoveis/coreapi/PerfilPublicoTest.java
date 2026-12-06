@@ -22,7 +22,7 @@ class PerfilPublicoTest {
         u.setNome("Imobiliária Exemplo");
         u.setTipoAnunciante(tipo);
         u.setRazaoSocial("Exemplo Ltda");
-        u.setPapeis(EnumSet.of(Perfil.CLIENTE, Perfil.CORRETOR));
+        u.setPapeis(EnumSet.of(Perfil.CORRETOR));
         u.setFotoUrl("/uploads/logo.png");
         u.setCreci("12345");
         u.setCreciUf("DF");
