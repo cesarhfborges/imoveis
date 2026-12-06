@@ -133,7 +133,14 @@ export class AppMenu {
                     { label: 'Regras e automações', icon: 'pi pi-fw pi-sliders-h', routerLink: ['/admin/moderacao'] }
                 ]
             },
-            { label: 'Pessoas', items: [{ label: 'Usuários e permissões', icon: 'pi pi-fw pi-users', routerLink: ['/admin/usuarios'] }] },
+            {
+                label: 'Pessoas',
+                items: [
+                    { label: 'Clientes', icon: 'pi pi-fw pi-users', routerLink: ['/admin/usuarios/clientes'] },
+                    { label: 'Corretores e imobiliárias', icon: 'pi pi-fw pi-id-card', routerLink: ['/admin/usuarios/anunciantes'] },
+                    { label: 'Administradores', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/usuarios/administradores'] }
+                ]
+            },
             {
                 label: 'Site e conteúdo',
                 items: [

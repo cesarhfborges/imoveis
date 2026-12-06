@@ -79,7 +79,11 @@ export const appRoutes: Routes = [
             { path: 'denuncias/:imovelId', loadComponent: () => import('./app/admin/pages/denuncias-imovel').then((m) => m.AdminDenunciasImovelPage) },
             { path: 'moderacao', loadComponent: () => import('./app/admin/pages/moderacao-regras').then((m) => m.ModeracaoRegrasPage) },
             { path: 'calendario', loadComponent: () => import('./app/admin/pages/calendario').then((m) => m.CalendarioPage) },
-            { path: 'usuarios', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage) },
+            // uma tela por tipo de conta (mesmo componente; o tipo vem do data da rota)
+            { path: 'usuarios', pathMatch: 'full', redirectTo: 'usuarios/clientes' },
+            { path: 'usuarios/clientes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'CLIENTE' } },
+            { path: 'usuarios/anunciantes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ANUNCIANTE' } },
+            { path: 'usuarios/administradores', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ADMIN' } },
             { path: 'configuracoes', loadComponent: () => import('./app/admin/pages/configuracoes').then((m) => m.ConfiguracoesPage) },
             { path: 'avisos', loadComponent: () => import('./app/admin/pages/avisos').then((m) => m.AvisosPage) },
             { path: 'financeiras', loadComponent: () => import('./app/admin/pages/financeiras').then((m) => m.FinanceirasPage) },

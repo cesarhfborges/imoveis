@@ -49,4 +49,30 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
               and (:papel is null or p = :papel)
             """)
     Page<Usuario> buscar(@Param("q") String q, @Param("papel") Perfil papel, Pageable pageable);
+
+    // ---- por tipo de conta (cada conta em uma só lista; ver TipoConta)
+
+    @Query("""
+            select u from Usuario u
+            where (lower(u.nome) like :q or lower(u.email) like :q)
+              and exists (select 1 from Usuario x join x.papeis p where x = u and p = :admin)
+            """)
+    Page<Usuario> buscarAdministradores(@Param("q") String q, @Param("admin") Perfil admin, Pageable pageable);
+
+    @Query("""
+            select u from Usuario u
+            where (lower(u.nome) like :q or lower(u.email) like :q)
+              and exists (select 1 from Usuario x join x.papeis p where x = u and p = :corretor)
+              and not exists (select 1 from Usuario x join x.papeis p where x = u and p = :admin)
+            """)
+    Page<Usuario> buscarAnunciantes(@Param("q") String q, @Param("corretor") Perfil corretor, @Param("admin") Perfil admin,
+            Pageable pageable);
+
+    @Query("""
+            select u from Usuario u
+            where (lower(u.nome) like :q or lower(u.email) like :q)
+              and not exists (select 1 from Usuario x join x.papeis p where x = u and (p = :corretor or p = :admin))
+            """)
+    Page<Usuario> buscarClientes(@Param("q") String q, @Param("corretor") Perfil corretor, @Param("admin") Perfil admin,
+            Pageable pageable);
 }

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.UsuarioAdminForm;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.UsuarioDto;
 import br.com.chfb.imoveis.coreapi.dto.DashboardDto;
+import br.com.chfb.imoveis.coreapi.dto.TipoConta;
 import br.com.chfb.imoveis.coreapi.service.ExclusaoContaService;
 import br.com.chfb.imoveis.coreapi.service.UsuarioService;
 import br.com.chfb.imoveis.listing.service.ImovelService;
@@ -45,17 +46,18 @@ public class AdminUsuarioController {
     @GetMapping("/dashboard")
     public DashboardDto dashboard(@RequestParam(defaultValue = "30") int dias, @AuthenticationPrincipal AuthUser u) {
         int periodo = PainelService.PERIODOS.contains(dias) ? dias : 30;
-        return new DashboardDto(usuarios.contar(), usuarios.contarPorPapel(Perfil.CLIENTE),
-                usuarios.contarPorPapel(Perfil.CORRETOR), usuarios.contarPorPapel(Perfil.ADMIN),
+        // por tipo de conta: o administrador conta só como administrador (e não também como cliente e corretor)
+        return new DashboardDto(usuarios.contar(), usuarios.contarPorTipo(TipoConta.CLIENTE),
+                usuarios.contarPorTipo(TipoConta.ANUNCIANTE), usuarios.contarPorTipo(TipoConta.ADMIN),
                 imoveis.estatisticas(null, u.id()),
                 usuarios.cadastrosPorDia(LocalDate.now(PainelService.FUSO).minusDays(periodo - 1L)));
     }
 
     @GetMapping("/usuarios")
     public PageResponse<UsuarioDto> listar(@RequestParam(required = false) String q,
-            @RequestParam(required = false) Perfil papel, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return usuarios.buscar(q, papel, page, size);
+            @RequestParam(required = false) TipoConta tipo, @RequestParam(required = false) Perfil papel,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return usuarios.buscar(q, tipo, papel, page, size);
     }
 
     @GetMapping("/usuarios/{id}")

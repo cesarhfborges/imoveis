@@ -15,13 +15,16 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PerfilForm;
+import br.com.chfb.imoveis.coreapi.dto.TipoConta;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.SenhaForm;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.UsuarioAdminForm;
 import br.com.chfb.imoveis.coreapi.dto.ContaDtos.UsuarioDto;
@@ -276,11 +279,26 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
 
     // ------------------------------------------------------------------ admin
 
+    /** @param tipo quando informado, filtra pelo tipo de conta (e ignora {@code papel}) */
     @Transactional(readOnly = true)
-    public PageResponse<UsuarioDto> buscar(String q, Perfil papel, int page, int size) {
+    public PageResponse<UsuarioDto> buscar(String q, TipoConta tipo, Perfil papel, int page, int size) {
         String termo = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
         PageRequest pagina = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("nome"));
-        return PageResponse.of(usuarios.buscar(termo, papel, pagina), UsuarioDto::of);
+        Page<Usuario> resultado = tipo == null ? usuarios.buscar(termo, papel, pagina) : porTipo(termo, tipo, pagina);
+        return PageResponse.of(resultado, UsuarioDto::of);
+    }
+
+    @Transactional(readOnly = true)
+    public long contarPorTipo(TipoConta tipo) {
+        return porTipo("%", tipo, PageRequest.of(0, 1)).getTotalElements();
+    }
+
+    private Page<Usuario> porTipo(String termo, TipoConta tipo, Pageable pagina) {
+        return switch (tipo) {
+            case ADMIN -> usuarios.buscarAdministradores(termo, Perfil.ADMIN, pagina);
+            case ANUNCIANTE -> usuarios.buscarAnunciantes(termo, Perfil.CORRETOR, Perfil.ADMIN, pagina);
+            case CLIENTE -> usuarios.buscarClientes(termo, Perfil.CORRETOR, Perfil.ADMIN, pagina);
+        };
     }
 
     @Transactional
@@ -345,6 +363,10 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
             papeis.remove(Perfil.CLIENTE);
         } else {
             papeis.add(Perfil.CLIENTE);
+            if (!papeis.contains(Perfil.ADMIN)) {
+                // conta de cliente: CPF opcional (em branco apaga)
+                aplicarCpfCliente(u, f.documento());
+            }
         }
         u.getPapeis().clear();
         u.getPapeis().addAll(papeis);

@@ -1,6 +1,13 @@
 /** Tipos espelhando os DTOs do backend (br.com.chfb.imoveis). */
 
 export type Perfil = 'CLIENTE' | 'CORRETOR' | 'ADMIN';
+/** Tipo de conta na administração (cada conta em uma só lista): admin; anunciante (corretor/imobiliária); cliente. */
+export type TipoConta = 'CLIENTE' | 'ANUNCIANTE' | 'ADMIN';
+
+/** Tipo de conta a partir dos papéis (igual ao filtro do backend). */
+export function tipoConta(papeis: Perfil[]): TipoConta {
+    return papeis.includes('ADMIN') ? 'ADMIN' : papeis.includes('CORRETOR') ? 'ANUNCIANTE' : 'CLIENTE';
+}
 export type Finalidade = 'VENDA' | 'ALUGUEL' | 'TEMPORADA';
 export type StatusAnuncio = 'PENDENTE' | 'ATIVO' | 'PAUSADO' | 'CONCLUIDO' | 'BLOQUEADO' | 'SUSPENSO' | 'BANIDO';
 export type TipoImovel = 'APARTAMENTO' | 'CASA' | 'CASA_CONDOMINIO' | 'COBERTURA' | 'KITNET' | 'FLAT' | 'LOTE' | 'SALA' | 'LOJA' | 'GALPAO' | 'PREDIO' | 'CHACARA';

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { AbstractControl, FormControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { DialogModule } from 'primeng/dialog';
-import { CheckboxModule } from 'primeng/checkbox';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { InputMaskModule } from 'primeng/inputmask';
 import { PasswordModule } from 'primeng/password';
@@ -18,8 +17,8 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { debounceTime } from 'rxjs';
-import { PageResponse, Perfil, TipoAnunciante, Usuario, perfilLabel } from '@/app/core/models/models';
-import { digitos } from '@/app/core/pipes/formatos';
+import { PageResponse, Perfil, TipoAnunciante, TipoConta, Usuario } from '@/app/core/models/models';
+import { TelefonePipe, digitos } from '@/app/core/pipes/formatos';
 import { documentoValido, erroDocumento } from '@/app/core/pipes/documentos';
 import { AdminService } from '@/app/core/services/conta.service';
 import { AuthService } from '@/app/core/services/auth.service';
@@ -30,7 +29,39 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
 import { Teclado } from '@/app/shared/directives/teclado';
 
-/** Usuários e permissões: papéis (cliente, corretor, administrador), ativação e senha. */
+/** Textos de cada tela de pessoas da administração. */
+const TELAS: Record<TipoConta, { titulo: string; subtitulo: string; novo: string; singular: string; busca: string }> = {
+    CLIENTE: {
+        titulo: 'Clientes',
+        subtitulo: 'Quem procura imóveis: favoritos, visitas e contatos. Clientes não anunciam.',
+        novo: 'Novo cliente',
+        singular: 'cliente',
+        busca: 'Buscar cliente por nome ou e-mail'
+    },
+    ANUNCIANTE: {
+        titulo: 'Corretores e imobiliárias',
+        subtitulo: 'Contas de anunciante: publicam anúncios e atendem contatos. Não entram como cliente.',
+        novo: 'Novo corretor ou imobiliária',
+        singular: 'anunciante',
+        busca: 'Buscar por nome, e-mail ou CRECI'
+    },
+    ADMIN: {
+        titulo: 'Administradores',
+        subtitulo: 'Acesso total à administração. Também podem entrar como corretor e como cliente.',
+        novo: 'Novo administrador',
+        singular: 'administrador',
+        busca: 'Buscar administrador por nome ou e-mail'
+    }
+};
+
+/** O papel que define cada tipo de conta (o backend completa: conta sem CORRETOR também é cliente). */
+const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORRETOR', ADMIN: 'ADMIN' };
+
+/**
+ * Pessoas da administração, uma tela por tipo de conta (rotas /admin/usuarios/clientes, /anunciantes e
+ * /administradores, com o tipo no data da rota). Cada tela só lista e só cria o próprio tipo, para evitar cadastro
+ * no lugar errado; por isso o diálogo não tem escolha de papéis.
+ */
 @Component({
     selector: 'app-usuarios-page',
     imports: [Teclado, 
@@ -42,7 +73,6 @@ import { Teclado } from '@/app/shared/directives/teclado';
         InputTextModule,
         SelectModule,
         DialogModule,
-        CheckboxModule,
         ToggleSwitchModule,
         PasswordModule,
         InputMaskModule,
@@ -52,19 +82,19 @@ import { Teclado } from '@/app/shared/directives/teclado';
         IconFieldModule,
         InputIconModule,
         PageHeader,
-        TelefoneInput
+        TelefoneInput,
+        TelefonePipe
     ],
     template: `
-        <app-page-header titulo="Usuários e permissões" subtitulo="Administradores também entram como corretor e cliente; corretores também entram como cliente.">
-            <p-button label="Novo usuário" icon="pi pi-user-plus" (onClick)="abrir(null)" />
+        <app-page-header [titulo]="tela().titulo" [subtitulo]="tela().subtitulo">
+            <p-button [label]="tela().novo" icon="pi pi-user-plus" (onClick)="abrir(null)" />
         </app-page-header>
         <div class="card">
             <div class="flex flex-col sm:flex-row gap-3 mb-4">
                 <p-iconfield class="flex-1">
                     <p-inputicon class="pi pi-search" />
-                    <input pInputText [formControl]="busca" appTeclado="busca" placeholder="Buscar por nome ou e-mail" class="w-full" aria-label="Buscar usuários" />
+                    <input pInputText [formControl]="busca" appTeclado="busca" [placeholder]="tela().busca" class="w-full" [attr.aria-label]="tela().busca" />
                 </p-iconfield>
-                <p-select [options]="papeisOpcoes" optionLabel="label" optionValue="value" [formControl]="papel" placeholder="Todos os papéis" [showClear]="true" styleClass="sm:w-56" ariaLabel="Filtrar por papel" />
             </div>
             <p-table
                 appTabelaResponsiva
@@ -81,7 +111,7 @@ import { Teclado } from '@/app/shared/directives/teclado';
                 <ng-template #header>
                     <tr>
                         <th scope="col">Nome</th>
-                        <th scope="col">Pode entrar como</th>
+                        <th scope="col">{{ anunciantes() ? 'Tipo' : 'Telefone' }}</th>
                         <th scope="col">Situação</th>
                         <th scope="col">Último acesso</th>
                         <th scope="col"><span class="sr-only">Ações</span></th>
@@ -94,16 +124,16 @@ import { Teclado } from '@/app/shared/directives/teclado';
                             <div class="text-sm text-muted-color">{{ u.email }}{{ u.creci ? ' · CRECI ' + u.creci : '' }}</div>
                         </td>
                         <td>
-                            <span class="flex flex-wrap gap-1">
-                                @for (p of u.perfisPermitidos; track p) {
-                                    <p-tag [value]="rotulo(p)" [severity]="p === 'ADMIN' ? 'danger' : p === 'CORRETOR' ? 'info' : 'secondary'" />
-                                }
-                            </span>
+                            @if (anunciantes()) {
+                                <p-tag [value]="u.tipoAnunciante === 'IMOBILIARIA' ? 'Imobiliária' : 'Corretor'" [icon]="u.tipoAnunciante === 'IMOBILIARIA' ? 'pi pi-building' : 'pi pi-id-card'" severity="info" />
+                            } @else {
+                                {{ u.telefone ? (u.telefone | telefone) : '—' }}
+                            }
                         </td>
                         <td><p-tag [value]="u.ativo ? 'Ativo' : 'Desativado'" [severity]="u.ativo ? 'success' : 'warn'" /></td>
                         <td>{{ u.ultimoAcesso ? (u.ultimoAcesso | date: 'dd/MM/yy HH:mm') : '—' }}</td>
                         <td class="text-right whitespace-nowrap">
-                            <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" (onClick)="abrir(u)" [ariaLabel]="'Editar ' + u.nome" pTooltip="Editar dados, papéis e senha" tooltipPosition="top" />
+                            <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" (onClick)="abrir(u)" [ariaLabel]="'Editar ' + u.nome" pTooltip="Editar dados e senha" tooltipPosition="top" />
                             @if (u.ativo && u.id !== meuId) {
                                 <p-button icon="pi pi-ban" severity="danger" [text]="true" [rounded]="true" (onClick)="desativar(u)" [ariaLabel]="'Desativar ' + u.nome" pTooltip="Desativar conta (bloqueia o acesso)" tooltipPosition="top" />
                             }
@@ -125,7 +155,7 @@ import { Teclado } from '@/app/shared/directives/teclado';
             </p-table>
         </div>
 
-        <p-dialog [blockScroll]="true" [visible]="dialogo()" (visibleChange)="dialogo.set($event)" [modal]="true" [header]="editando() ? 'Editar usuário' : 'Novo usuário'" [style]="{ width: '34rem' }" [breakpoints]="{ '575px': '95vw' }">
+        <p-dialog [blockScroll]="true" [visible]="dialogo()" (visibleChange)="dialogo.set($event)" [modal]="true" [header]="editando() ? 'Editar ' + tela().singular : tela().novo" [style]="{ width: '34rem' }" [breakpoints]="{ '575px': '95vw' }">
             <form [formGroup]="form" (ngSubmit)="salvar()" class="flex flex-col gap-4" id="form-usuario">
                 <div class="flex flex-col gap-2">
                     <label for="us-nome">Nome</label>
@@ -135,25 +165,40 @@ import { Teclado } from '@/app/shared/directives/teclado';
                     <label for="us-email">E-mail</label>
                     <input pInputText id="us-email" appTeclado="email" autocomplete="off" type="email" formControlName="email" />
                 </div>
+                @if (tipoConta() === 'ADMIN' && !editando()) {
+                    <p-message severity="warn" icon="pi pi-shield">A conta criada aqui tem acesso total à administração do site.</p-message>
+                }
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col gap-2">
                         <label for="us-tel">Telefone</label>
                         <app-telefone-input inputId="us-tel" formControlName="telefone" />
                     </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="us-creci">CRECI</label>
-                        <input pInputText id="us-creci" appTeclado="codigo" formControlName="creci" />
-                    </div>
+                    @if (anunciantes()) {
+                        <div class="flex flex-col gap-2">
+                            <label for="us-creci">CRECI</label>
+                            <input pInputText id="us-creci" appTeclado="codigo" formControlName="creci" />
+                        </div>
+                    } @else if (tipoConta() === 'CLIENTE') {
+                        <div class="flex flex-col gap-2">
+                            <label for="us-doc">CPF <span class="text-muted-color font-normal">(opcional)</span></label>
+                            <p-inputmask
+                                inputId="us-doc"
+                                formControlName="documento"
+                                mask="999.999.999-99"
+                                [unmask]="true"
+                                [autoClear]="false"
+                                appTeclado="numerico"
+                                [fluid]="true"
+                                [invalid]="docInvalido()"
+                                [attr.aria-describedby]="docInvalido() ? 'us-doc-erro' : null"
+                            />
+                            @if (docInvalido()) {
+                                <small id="us-doc-erro" class="text-red-600 dark:text-red-400">{{ erroDoc() }}</small>
+                            }
+                        </div>
+                    }
                 </div>
-                <fieldset class="border-0 p-0 m-0">
-                    <legend class="mb-2">Papéis</legend>
-                    <div class="flex flex-wrap gap-5">
-                        <label class="flex items-center gap-2"><p-checkbox [binary]="true" [formControl]="form.controls.corretor" inputId="us-cor" /> Corretor</label>
-                        <label class="flex items-center gap-2"><p-checkbox [binary]="true" [formControl]="form.controls.admin" inputId="us-adm" /> Administrador</label>
-                    </div>
-                    <p class="text-xs text-muted-color mt-2 mb-0">Sem o papel de corretor, a conta é de cliente. Corretor (ou imobiliária) entra só como corretor, nunca como cliente; administrador entra como admin, corretor e cliente.</p>
-                </fieldset>
-                @if (ehCorretor()) {
+                @if (anunciantes()) {
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div class="flex flex-col gap-2">
                             <label for="us-tipo">Tipo de usuário</label>
@@ -221,15 +266,14 @@ export class UsuariosPage {
     private msg = inject(MessageService);
     private confirm = inject(ConfirmationService);
     private fb = inject(NonNullableFormBuilder);
+    private config = inject(ConfigService);
     meuId = inject(AuthService).usuario()?.id;
 
-    papeisOpcoes: { value: Perfil; label: string }[] = [
-        { value: 'CLIENTE', label: 'Clientes' },
-        { value: 'CORRETOR', label: 'Corretores' },
-        { value: 'ADMIN', label: 'Administradores' }
-    ];
+    /** Tipo de conta desta tela (data da rota). */
+    tipoConta = input<TipoConta>('CLIENTE');
+    tela = computed(() => TELAS[this.tipoConta()]);
+    anunciantes = computed(() => this.tipoConta() === 'ANUNCIANTE');
     busca = new FormControl('');
-    papel = new FormControl<Perfil | null>(null);
 
     pagina = signal<PageResponse<Usuario>>({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
     carregando = signal(false);
@@ -249,8 +293,6 @@ export class UsuariosPage {
         email: ['', [Validators.required, Validators.email]],
         telefone: [''],
         creci: [''],
-        corretor: [false],
-        admin: [false],
         ativo: [true],
         senha: [''],
         tipoAnunciante: this.fb.control<TipoAnunciante>('CORRETOR'),
@@ -262,12 +304,11 @@ export class UsuariosPage {
         { value: 'IMOBILIARIA', label: 'Imobiliária (CNPJ)' }
     ];
     private valores = toSignal(this.form.valueChanges);
-    /** CPF/CNPJ e tipo de anunciante valem para quem tem o papel de corretor. */
-    ehCorretor = computed(() => (this.valores(), this.form.controls.corretor.value));
-    ehImobiliaria = computed(() => (this.valores(), this.form.controls.tipoAnunciante.value === 'IMOBILIARIA'));
+    /** CNPJ só para imobiliária; nas outras telas o documento é sempre CPF. */
+    ehImobiliaria = computed(() => (this.valores(), this.anunciantes() && this.form.controls.tipoAnunciante.value === 'IMOBILIARIA'));
 
     constructor() {
-        inject(ConfigService).definirTitulo('Usuários');
+        effect(() => this.config.definirTitulo(this.tela().titulo));
         // CPF e CNPJ têm máscaras de tamanhos diferentes: ao trocar o tipo, o campo começa do zero
         this.form.controls.tipoAnunciante.valueChanges.subscribe(() => {
             const doc = this.form.controls.documento;
@@ -275,7 +316,6 @@ export class UsuariosPage {
             doc.updateValueAndValidity();
         });
         this.busca.valueChanges.pipe(debounceTime(350)).subscribe(() => this.carregar({ ...this.ultimo, first: 0 }));
-        this.papel.valueChanges.subscribe(() => this.carregar({ ...this.ultimo, first: 0 }));
     }
 
     /** Opcional (vazio apaga); o gravado sem mudança não é revalidado. */
@@ -285,7 +325,7 @@ export class UsuariosPage {
         const tipo = this.form.controls.tipoAnunciante.value;
         const u = this.editando();
         if (u && d === u.documento && tipo === (u.tipoAnunciante ?? 'CORRETOR')) return null;
-        const imobiliaria = tipo === 'IMOBILIARIA';
+        const imobiliaria = this.anunciantes() && tipo === 'IMOBILIARIA';
         if (d.length < (imobiliaria ? 14 : 11)) return { incompleto: true };
         return documentoValido(d, imobiliaria) ? null : { documento: true };
     }
@@ -299,15 +339,11 @@ export class UsuariosPage {
         return erroDocumento(this.form.controls.documento.errors, this.ehImobiliaria());
     }
 
-    rotulo(p: Perfil) {
-        return perfilLabel(p);
-    }
-
     carregar(e: TableLazyLoadEvent) {
         this.ultimo = e;
         const rows = e.rows ?? 20;
         this.carregando.set(true);
-        this.admin.usuarios(this.busca.value || null, this.papel.value, Math.floor((e.first ?? 0) / rows), rows).subscribe({
+        this.admin.usuarios(this.busca.value || null, this.tipoConta(), Math.floor((e.first ?? 0) / rows), rows).subscribe({
             next: (p) => {
                 this.pagina.set(p);
                 this.carregando.set(false);
@@ -326,8 +362,6 @@ export class UsuariosPage {
             email: u?.email ?? '',
             telefone: u?.telefone ?? '',
             creci: u?.creci ?? '',
-            corretor: !!u?.papeis.includes('CORRETOR'),
-            admin: !!u?.papeis.includes('ADMIN'),
             ativo: u?.ativo ?? true,
             senha: '',
             tipoAnunciante: u?.tipoAnunciante === 'IMOBILIARIA' ? 'IMOBILIARIA' : 'CORRETOR',
@@ -340,33 +374,34 @@ export class UsuariosPage {
         const v = this.form.getRawValue();
         const u = this.editando();
         const c = this.form.controls;
-        // CPF/CNPJ só conta para corretor (sem o papel, o campo nem aparece e não é enviado)
-        const docInvalido = v.corretor && c.documento.invalid;
+        // CPF/CNPJ: anunciante (obrigatório conforme o tipo) e cliente (CPF opcional); admin não tem o campo
+        const tela = this.tipoConta();
+        const docInvalido = tela !== 'ADMIN' && c.documento.invalid;
         if (c.nome.invalid || c.email.invalid || docInvalido || (!u && v.senha.length < 8) || (v.senha && v.senha.length < 8)) {
             this.form.markAllAsTouched();
             this.msg.add({ severity: 'warn', summary: 'Confira os dados', detail: docInvalido ? (this.erroDoc() ?? '') : 'Nome, e-mail válido e senha com pelo menos 8 caracteres.' });
             return;
         }
-        // conta de anunciante (corretor/imobiliária) não é conta de cliente
-        const papeis: Perfil[] = [v.corretor ? 'CORRETOR' : 'CLIENTE'];
-        if (v.admin) papeis.push('ADMIN');
+        // o tipo de conta é o da tela; um administrador editado mantém os papéis que já tinha (ex.: também corretor,
+        // com perfil público), e mantém também CRECI e documento, que não aparecem nesta tela
+        const papeis: Perfil[] = tela === 'ADMIN' && u ? Array.from(new Set<Perfil>([...u.papeis, 'ADMIN'])) : [PAPEL[tela]];
         const dto = {
             nome: v.nome,
             email: v.email,
             telefone: v.telefone || null,
-            creci: v.creci || null,
+            creci: tela === 'ANUNCIANTE' ? v.creci || null : (u?.creci ?? null),
             papeis,
             ativo: v.ativo,
             senha: v.senha || null,
-            tipoAnunciante: v.corretor ? v.tipoAnunciante : null,
-            documento: v.corretor ? digitos(v.documento) || null : null
+            tipoAnunciante: tela === 'ANUNCIANTE' ? v.tipoAnunciante : tela === 'ADMIN' ? ((u?.tipoAnunciante as TipoAnunciante | null) ?? null) : null,
+            documento: tela === 'ADMIN' ? (u?.documento ?? null) : digitos(v.documento) || null
         };
         this.salvando.set(true);
         (u ? this.admin.atualizarUsuario(u.id, dto) : this.admin.criarUsuario(dto)).subscribe({
             next: () => {
                 this.salvando.set(false);
                 this.dialogo.set(false);
-                this.msg.add({ severity: 'success', summary: 'Usuário salvo' });
+                this.msg.add({ severity: 'success', summary: 'Cadastro salvo', detail: v.nome });
                 this.carregar(this.ultimo);
             },
             error: (e) => {

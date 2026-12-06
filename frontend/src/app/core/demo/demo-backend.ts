@@ -1,5 +1,5 @@
 import { HttpParams, HttpRequest } from '@angular/common/http';
-import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, pendenciasPerfilPublico, tipoLabel } from '@/app/core/models/models';
+import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, TipoConta, pendenciasPerfilPublico, tipoConta, tipoLabel } from '@/app/core/models/models';
 import { DocumentosDemo } from './demo-documentos';
 import { documentoValido } from '@/app/core/pipes/documentos';
 
@@ -1444,9 +1444,10 @@ export class DemoBackend {
             const us = this.db.usuarios;
             return {
                 usuarios: us.length,
-                clientes: us.filter((u) => u.papeis.includes('CLIENTE')).length,
-                corretores: us.filter((u) => u.papeis.includes('CORRETOR')).length,
-                administradores: us.filter((u) => u.papeis.includes('ADMIN')).length,
+                // por tipo de conta, como no backend: o administrador conta só como administrador
+                clientes: us.filter((u) => tipoConta(u.papeis) === 'CLIENTE').length,
+                corretores: us.filter((u) => tipoConta(u.papeis) === 'ANUNCIANTE').length,
+                administradores: us.filter((u) => tipoConta(u.papeis) === 'ADMIN').length,
                 anuncios: this.gestao({ u: atual, perfil: 'ADMIN' }, 'anuncios/estatisticas', 'GET', {}, p),
                 cadastrosPorDia: serieDias(periodoValido(Number(p.get('dias') ?? 30)), (dia) => us.filter((u) => diaIso(new Date(u.criadoEm)) === dia).length)
             };
@@ -1454,7 +1455,10 @@ export class DemoBackend {
         if (url === '/app/admin/usuarios' && m === 'GET') {
             const q = (p.get('q') ?? '').toLowerCase();
             const papel = p.get('papel') as Perfil | null;
-            const lista = this.db.usuarios.filter((u) => (!q || u.nome.toLowerCase().includes(q) || u.email.includes(q)) && (!papel || u.papeis.includes(papel))).sort((a, b) => a.nome.localeCompare(b.nome));
+            const tipo = p.get('tipo') as TipoConta | null;
+            const lista = this.db.usuarios
+                .filter((u) => (!q || u.nome.toLowerCase().includes(q) || u.email.includes(q)) && (tipo ? tipoConta(u.papeis) === tipo : !papel || u.papeis.includes(papel)))
+                .sort((a, b) => a.nome.localeCompare(b.nome));
             const page = Number(p.get('page') ?? 0);
             const size = Number(p.get('size') ?? 20);
             return { content: lista.slice(page * size, page * size + size).map((u) => this.usuarioDto(u)), page, size, totalElements: lista.length, totalPages: Math.ceil(lista.length / size) };
@@ -1465,6 +1469,10 @@ export class DemoBackend {
                 .toLowerCase();
             if (!b.nome || !email || !b.senha) throw new DemoError(400, 'Informe nome, e-mail e senha inicial');
             if (this.db.usuarios.some((u) => u.email === email)) throw new DemoError(409, 'Já existe uma conta com este e-mail');
+            // anunciante: CPF/CNPJ conforme o tipo; cliente: CPF opcional; admin: sem documento
+            const doc = b.papeis?.includes('CORRETOR')
+                ? this.documentoAnunciante({ documento: null, tipoAnunciante: null }, b.tipoAnunciante, b.documento, false)
+                : { documento: b.papeis?.includes('ADMIN') ? null : this.cpfCliente(null, b.documento), tipoAnunciante: null };
             const u: DemoUsuario = {
                 id: this.nextId(),
                 nome: b.nome,
@@ -1472,9 +1480,7 @@ export class DemoBackend {
                 senha: b.senha,
                 telefone: b.telefone ?? null,
                 creci: b.creci ?? null,
-                documento: null,
-                tipoAnunciante: null,
-                ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante({ documento: null, tipoAnunciante: null }, b.tipoAnunciante, b.documento, false) : {}),
+                ...doc,
                 fotoUrl: null,
                 ativo: b.ativo !== false,
                 papeis: papeisDoAdmin(b.papeis),
@@ -1519,7 +1525,7 @@ export class DemoBackend {
                     creci: b.creci ?? null,
                     ativo: !!b.ativo,
                     papeis: papeisDoAdmin(b.papeis),
-                    ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : {})
+                    ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : !b.papeis?.includes('ADMIN') ? { documento: this.cpfCliente(u.documento, b.documento) } : {})
                 });
                 if (b.senha) u.senha = b.senha;
             }

@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, Usuario, UsuarioAdminForm, VistoRecente } from '@/app/core/models/models';
+import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente } from '@/app/core/models/models';
 
 /** Dados da própria conta, favoritos e tokens de API. */
 @Injectable({ providedIn: 'root' })
@@ -117,8 +117,9 @@ export class AdminService {
         return this.api.get('/app/admin/dashboard', { dias });
     }
 
-    usuarios(q: string | null, papel: Perfil | null, page = 0, size = 20): Observable<PageResponse<Usuario>> {
-        return this.api.get('/app/admin/usuarios', { q, papel, page, size });
+    /** Lista de uma tela da administração: clientes, anunciantes (corretores e imobiliárias) ou administradores. */
+    usuarios(q: string | null, tipo: TipoConta, page = 0, size = 20): Observable<PageResponse<Usuario>> {
+        return this.api.get('/app/admin/usuarios', { q, tipo, page, size });
     }
 
     criarUsuario(form: UsuarioAdminForm): Observable<Usuario> {
