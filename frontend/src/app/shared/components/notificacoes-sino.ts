@@ -89,7 +89,8 @@ import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
         .sino-selo {
             position: absolute;
             top: -2px;
-            right: -4px;
+            /* preso pelo lado esquerdo: com 2 dígitos ou 99+ o selo cresce para fora, sem cobrir o sino */
+            left: calc(50% + 1px);
             pointer-events: none;
         }
         .sino-selo__contorno {
