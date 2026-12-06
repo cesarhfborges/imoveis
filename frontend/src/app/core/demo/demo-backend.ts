@@ -1,6 +1,8 @@
 import { HttpParams, HttpRequest } from '@angular/common/http';
 import { AnunciantePerfil, AnuncianteResumo, CONDICOES, ETAPAS_CONTATO, EtapaContato, ImovelParecido, ItemQualidade, MercadoAnuncio, ClientePainel, CondicaoAnuncio, Finalidade, ContagemTipo, Financeira, QuedaPreco, FatiaPainel, PainelAnuncios, PeriodoPainel, PontoDia, ExibicaoTelefone, FotoImovel, ImovelDetalhe, ImovelFiltro, ImovelResumo, ORIGENS_FOTO, OrigemFoto, PageResponse, Perfil, RelatorioAnuncio, Sessao, StatusVisita, StatusAnuncio, TIPOS, TipoImovel, TipoAnunciante, TipoConta, pendenciasPerfilPublico, tipoConta, tipoLabel } from '@/app/core/models/models';
 import { DocumentosDemo } from './demo-documentos';
+import { AcaoPessoa, mensagemPessoa, permissaoPessoa, permissoesDaRota } from './demo-permissoes';
+import { Permissao, permissoesEfetivas } from '@/app/core/models/permissoes';
 import { documentoValido } from '@/app/core/pipes/documentos';
 
 /** Primeira execução da remoção (03:00) depois dos dias de espera; espelha SolicitacaoExclusaoService. */
@@ -34,6 +36,16 @@ function papeisDoAdmin(papeis: Perfil[] | undefined): Perfil[] {
     if (s.has('CORRETOR')) s.delete('CLIENTE');
     else s.add('CLIENTE');
     return Array.from(s);
+}
+
+/** Permissões gravadas do administrador (bancos antigos: admin sem o campo tem acesso total). */
+function gravadas(u: DemoUsuario): Permissao[] {
+    return u.papeis.includes('ADMIN') ? (u.permissoes ?? ['ADMINISTRADOR']) : [];
+}
+
+/** Com ADMINISTRADOR as demais são redundantes: grava só a master. */
+function normalizarPermissoes(p: Permissao[]): Permissao[] {
+    return p.includes('ADMINISTRADOR') ? ['ADMINISTRADOR'] : [...new Set(p)];
 }
 
 function permitidos(papeis: Perfil[]): Perfil[] {
@@ -230,6 +242,9 @@ export class DemoBackend {
         const body = req.body ?? {};
         let r: RegExpMatchArray | null;
 
+        // ---- permissões da administração (espelho das @HasPermission do backend)
+        if (url.startsWith('/app/admin/')) this.conferirRotaAdmin(m, url);
+
         // ---- auth
         if (url === '/app/auth/csrf') return { headerName: 'X-XSRF-TOKEN', parameterName: '_csrf', token: 'demo' };
         if (url === '/app/auth/me') return this.sessaoDto();
@@ -392,12 +407,13 @@ export class DemoBackend {
     private sessaoDto(): Sessao {
         const s = this.sessao();
         const u = s ? this.db.usuarios.find((x) => x.id === s.usuarioId && x.ativo) : undefined;
-        if (!s || !u) return { autenticado: false, usuario: null, perfil: null, perfisDisponiveis: [] };
+        if (!s || !u) return { autenticado: false, usuario: null, perfil: null, perfisDisponiveis: [], permissoes: [] };
         return {
             autenticado: true,
             usuario: { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, creci: u.creci, fotoUrl: u.fotoUrl },
             perfil: s.perfil,
-            perfisDisponiveis: permitidos(u.papeis)
+            perfisDisponiveis: permitidos(u.papeis),
+            permissoes: s.perfil === 'ADMIN' ? [...permissoesEfetivas(gravadas(u))] : []
         };
     }
 
@@ -743,7 +759,93 @@ export class DemoBackend {
 
     private usuarioDto(u: DemoUsuario) {
         const { senha, ...resto } = u;
-        return { ...resto, perfisPermitidos: permitidos(u.papeis) };
+        return { ...resto, cargo: u.cargo ?? null, permissoes: gravadas(u), perfisPermitidos: permitidos(u.papeis) };
+    }
+
+    // ------------------------------------------------------------ permissões (espelho do backend)
+
+    private minhasPermissoes(): Set<Permissao> {
+        const { u, perfil } = this.exigir('ADMIN');
+
+        return perfil === 'ADMIN' ? permissoesEfetivas(gravadas(u)) : new Set();
+    }
+
+    private conferirRotaAdmin(m: string, url: string) {
+        const minhas = this.minhasPermissoes();
+        if (minhas.has('ADMINISTRADOR')) return;
+        const aceitas = permissoesDaRota(m, url);
+        if (aceitas === null) throw new DemoError(403, 'Somente administradores com acesso total podem usar este recurso.');
+        if (aceitas.length && !aceitas.some((p) => minhas.has(p))) throw new DemoError(403, `Você não tem permissão para esta ação (${aceitas.join(' ou ')}).`);
+    }
+
+    private exigirPessoa(tipo: TipoConta, acao: AcaoPessoa) {
+        if (!this.minhasPermissoes().has(permissaoPessoa(tipo, acao))) throw new DemoError(403, mensagemPessoa(tipo, acao));
+    }
+
+    /** Administrador só é alterado por quem tem todas as permissões dele. */
+    private exigirSobre(alvo: DemoUsuario) {
+        const minhas = this.minhasPermissoes();
+        if (alvo.papeis.includes('ADMIN') && [...permissoesEfetivas(gravadas(alvo))].some((p) => !minhas.has(p))) {
+            throw new DemoError(403, 'Este administrador tem permissões que você não tem: você não pode alterá-lo.');
+        }
+    }
+
+    /** Nunca fica sem nenhum administrador com acesso total ativo. */
+    private garantirOutroAdministrador(alvo: DemoUsuario) {
+        const ehMaster = (u: DemoUsuario) => u.ativo && u.papeis.includes('ADMIN') && gravadas(u).includes('ADMINISTRADOR');
+        if (ehMaster(alvo) && this.db.usuarios.filter(ehMaster).length <= 1) {
+            throw new DemoError(422, 'Este é o único administrador com acesso total ativo. Dê acesso total a outro administrador antes.');
+        }
+    }
+
+    private registrarHistorico(alvo: DemoUsuario, autor: DemoUsuario, entram: Permissao[], saem: Permissao[]) {
+        this.db.permissaoHistorico = this.db.permissaoHistorico ?? [];
+        this.db.permissaoHistorico.push({ id: this.nextId(), usuarioId: alvo.id, em: new Date().toISOString(), alteradoPorId: autor.id, alteradoPorNome: autor.nome, adicionadas: entram, removidas: saem });
+    }
+
+    /** Dados adicionais da página do administrador (ausentes = não mexe). */
+    private aplicarAdicionais(u: DemoUsuario, a: any) {
+        if (!a) return;
+        const v = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : null);
+        Object.assign(u, {
+            fotoUrl: v(a.fotoUrl),
+            cargo: v(a.cargo),
+            whatsapp: v(a.whatsapp),
+            emailContato: v(a.emailContato),
+            sobre: v(a.sobre),
+            cep: v(a.cep),
+            logradouro: v(a.logradouro),
+            numero: v(a.numero),
+            complemento: v(a.complemento),
+            bairro: v(a.bairro),
+            cidade: v(a.cidade),
+            uf: v(a.uf)
+        });
+    }
+
+    /** O formulário muda algum dado do cadastro (fora senha e situação)? */
+    private mudaDados(u: DemoUsuario, b: any): boolean {
+        const v = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : null);
+        const d = (s: unknown) => (typeof s === 'string' ? s.replace(/\D/g, '') || null : null);
+        const basicos =
+            String(b.nome ?? '').trim() !== u.nome ||
+            String(b.email ?? '').trim().toLowerCase() !== u.email ||
+            d(b.telefone) !== d(u.telefone) ||
+            v(b.creci) !== v(u.creci) ||
+            d(b.documento) !== d(u.documento) ||
+            (b.papeis?.includes('CORRETOR') && b.tipoAnunciante != null && b.tipoAnunciante !== u.tipoAnunciante);
+        if (basicos || !b.adicionais) return !!basicos;
+        const a = b.adicionais;
+
+        return (
+            v(a.fotoUrl) !== (u.fotoUrl ?? null) ||
+            v(a.cargo) !== (u.cargo ?? null) ||
+            d(a.whatsapp) !== d(u.whatsapp) ||
+            v(a.emailContato) !== (u.emailContato ?? null) ||
+            v(a.sobre) !== (u.sobre ?? null) ||
+            d(a.cep) !== d(u.cep) ||
+            (['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).some((k) => v(a[k]) !== (u[k] ?? null))
+        );
     }
 
     /** Espelha UsuarioService.aplicarDocumento: CPF para corretor, CNPJ para imobiliária; só valida o que mudou. */
@@ -1456,6 +1558,7 @@ export class DemoBackend {
             const q = (p.get('q') ?? '').toLowerCase();
             const papel = p.get('papel') as Perfil | null;
             const tipo = p.get('tipo') as TipoConta | null;
+            for (const t of tipo ? [tipo] : (['CLIENTE', 'ANUNCIANTE', 'ADMIN'] as TipoConta[])) this.exigirPessoa(t, 'LIST');
             const lista = this.db.usuarios
                 .filter((u) => (!q || u.nome.toLowerCase().includes(q) || u.email.includes(q)) && (tipo ? tipoConta(u.papeis) === tipo : !papel || u.papeis.includes(papel)))
                 .sort((a, b) => a.nome.localeCompare(b.nome));
@@ -1467,12 +1570,13 @@ export class DemoBackend {
             const email = String(b.email ?? '')
                 .trim()
                 .toLowerCase();
+            this.exigirPessoa(tipoConta(b.papeis ?? []), 'CREATE');
             if (!b.nome || !email || !b.senha) throw new DemoError(400, 'Informe nome, e-mail e senha inicial');
             if (this.db.usuarios.some((u) => u.email === email)) throw new DemoError(409, 'Já existe uma conta com este e-mail');
             // anunciante: CPF/CNPJ conforme o tipo; cliente: CPF opcional; admin: sem documento
             const doc = b.papeis?.includes('CORRETOR')
                 ? this.documentoAnunciante({ documento: null, tipoAnunciante: null }, b.tipoAnunciante, b.documento, false)
-                : { documento: b.papeis?.includes('ADMIN') ? null : this.cpfCliente(null, b.documento), tipoAnunciante: null };
+                : { documento: this.cpfCliente(null, b.documento), tipoAnunciante: null };
             const u: DemoUsuario = {
                 id: this.nextId(),
                 nome: b.nome,
@@ -1484,9 +1588,12 @@ export class DemoBackend {
                 fotoUrl: null,
                 ativo: b.ativo !== false,
                 papeis: papeisDoAdmin(b.papeis),
+                // conta nova nasce sem permissões: quem tem ADMINS_PERMISSIONS concede depois
+                ...(b.papeis?.includes('ADMIN') ? { permissoes: [] } : {}),
                 ultimoAcesso: null,
                 criadoEm: new Date().toISOString()
             };
+            this.aplicarAdicionais(u, b.adicionais);
             this.db.usuarios.push(u);
             this.salvarDb();
             return this.usuarioDto(u);
@@ -1495,7 +1602,11 @@ export class DemoBackend {
         if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)\/definitivo$/)) && m === 'DELETE') {
             const id = +r[1];
             if (id === atual.id) throw new DemoError(400, 'Você não pode excluir a própria conta');
-            if (!this.db.usuarios.some((u) => u.id === id)) throw new DemoError(404, 'Usuário não encontrado');
+            const alvo = this.db.usuarios.find((u) => u.id === id);
+            if (!alvo) throw new DemoError(404, 'Usuário não encontrado');
+            this.exigirPessoa(tipoConta(alvo.papeis), 'DELETE');
+            this.exigirSobre(alvo);
+            this.garantirOutroAdministrador(alvo);
             const anuncios = new Set(this.db.imoveis.filter((i) => i.anuncianteId === id).map((i) => i.id));
             this.db.imoveis = this.db.imoveis.filter((i) => !anuncios.has(i.id));
             this.db.contatos = this.db.contatos.filter((c) => !anuncios.has(c.imovelId) && c.usuarioId !== id);
@@ -1510,14 +1621,67 @@ export class DemoBackend {
             this.salvarDb();
             return null;
         }
+        // permissões de um administrador (ninguém altera as próprias; só se dá ou tira o que se tem)
+        if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)\/permissoes(\/historico)?$/))) {
+            const u = this.db.usuarios.find((x) => x.id === +r![1]);
+            if (!u) throw new DemoError(404, 'Usuário não encontrado');
+            if (r[2]) {
+                this.exigirPessoa(tipoConta(u.papeis), 'LIST');
+                return (this.db.permissaoHistorico ?? [])
+                    .filter((h) => h.usuarioId === u.id)
+                    .sort((a, c) => c.em.localeCompare(a.em) || c.id - a.id)
+                    .slice(0, 50)
+                    .map(({ usuarioId, ...h }) => h);
+            }
+            const minhas = this.minhasPermissoes();
+            if (!minhas.has('ADMINS_PERMISSIONS')) throw new DemoError(403, 'Você não tem permissão para alterar permissões de administradores.');
+            if (u.id === atual.id) throw new DemoError(403, 'Você não pode alterar as próprias permissões. Peça a outro administrador.');
+            if (!u.papeis.includes('ADMIN')) throw new DemoError(422, 'Só contas de administrador têm permissões.');
+            this.exigirSobre(u);
+            const antes = normalizarPermissoes(gravadas(u));
+            const depois = normalizarPermissoes((b.permissoes ?? []) as Permissao[]);
+            const entram = depois.filter((x) => !antes.includes(x));
+            const saem = antes.filter((x) => !depois.includes(x));
+            if ([...entram, ...saem].some((x) => !minhas.has(x))) throw new DemoError(403, 'Você só pode conceder ou retirar permissões que você também tem.');
+            if (!entram.length && !saem.length) return this.usuarioDto(u);
+            if (saem.includes('ADMINISTRADOR') && !depois.includes('ADMINISTRADOR')) this.garantirOutroAdministrador(u);
+            this.registrarHistorico(u, atual, entram, saem);
+            u.permissoes = depois;
+            this.salvarDb();
+            return this.usuarioDto(u);
+        }
         if ((r = url.match(/^\/app\/admin\/usuarios\/(\d+)$/))) {
             const u = this.db.usuarios.find((x) => x.id === +r![1]);
             if (!u) throw new DemoError(404, 'Usuário não encontrado');
+            const tipoAtual = tipoConta(u.papeis);
+            if (m === 'GET') this.exigirPessoa(tipoAtual, 'LIST');
             if (m === 'DELETE') {
                 if (u.id === atual.id) throw new DemoError(400, 'Você não pode excluir a própria conta');
+                this.exigirPessoa(tipoAtual, 'DISABLE');
+                this.exigirSobre(u);
+                this.garantirOutroAdministrador(u);
                 u.ativo = false;
             } else if (m === 'PUT') {
+                // cada parte com a sua permissão: dados (UPDATE), senha (PASS) e situação (DISABLE)
+                const tipoNovo = tipoConta(b.papeis ?? []);
+                if (tipoNovo !== tipoAtual || this.mudaDados(u, b)) {
+                    this.exigirPessoa(tipoAtual, 'UPDATE');
+                    if (tipoNovo !== tipoAtual) this.exigirPessoa(tipoNovo, 'UPDATE');
+                } else {
+                    this.exigirPessoa(tipoAtual, 'LIST');
+                }
+                if (b.senha) this.exigirPessoa(tipoAtual, 'PASS');
+                if (!!b.ativo !== u.ativo) this.exigirPessoa(tipoAtual, 'DISABLE');
+                this.exigirSobre(u);
+                const deixaDeSerAdmin = tipoAtual === 'ADMIN' && tipoNovo !== 'ADMIN';
+                if (deixaDeSerAdmin && !this.minhasPermissoes().has('ADMINS_PERMISSIONS')) throw new DemoError(403, 'Você não tem permissão para retirar o acesso de um administrador.');
                 if (u.id === atual.id && (!b.papeis?.includes('ADMIN') || !b.ativo)) throw new DemoError(400, 'Você não pode remover o próprio acesso de administrador');
+                if (deixaDeSerAdmin || !b.ativo) this.garantirOutroAdministrador(u);
+                if (deixaDeSerAdmin && gravadas(u).length) {
+                    this.registrarHistorico(u, atual, [], gravadas(u));
+                    u.permissoes = [];
+                }
+                this.aplicarAdicionais(u, b.adicionais);
                 Object.assign(u, {
                     nome: b.nome,
                     email: String(b.email).trim().toLowerCase(),
@@ -1525,7 +1689,7 @@ export class DemoBackend {
                     creci: b.creci ?? null,
                     ativo: !!b.ativo,
                     papeis: papeisDoAdmin(b.papeis),
-                    ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : !b.papeis?.includes('ADMIN') ? { documento: this.cpfCliente(u.documento, b.documento) } : {})
+                    ...(b.papeis?.includes('CORRETOR') ? this.documentoAnunciante(u, b.tipoAnunciante, b.documento, false) : { documento: this.cpfCliente(u.documento, b.documento) })
                 });
                 if (b.senha) u.senha = b.senha;
             }

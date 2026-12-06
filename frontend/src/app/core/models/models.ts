@@ -1,3 +1,6 @@
+import type { Permissao } from './permissoes';
+
+export type { Permissao } from './permissoes';
 /** Tipos espelhando os DTOs do backend (br.com.chfb.imoveis). */
 
 export type Perfil = 'CLIENTE' | 'CORRETOR' | 'ADMIN';
@@ -394,6 +397,8 @@ export interface Sessao {
     usuario: UsuarioSessao | null;
     perfil: Perfil | null;
     perfisDisponiveis: Perfil[];
+    /** Sessão de ADMIN: permissões efetivas (com ADMINISTRADOR, todas). */
+    permissoes?: Permissao[];
 }
 
 export interface LoginRequest {
@@ -519,6 +524,9 @@ export interface Usuario {
     perfisPermitidos: Perfil[];
     ultimoAcesso: string | null;
     criadoEm: string;
+    /** Administradores: cargo/função e permissões gravadas. */
+    cargo?: string | null;
+    permissoes?: Permissao[];
     razaoSocial?: string | null;
     whatsapp?: string | null;
     emailContato?: string | null;
@@ -589,6 +597,32 @@ export interface UsuarioAdminForm {
     tipoAnunciante: TipoAnunciante | null;
     /** Corretores: CPF ou CNPJ conforme o tipo; vazio apaga. */
     documento: string | null;
+    /** Cadastro completo (página do administrador); ausente não mexe nesses dados. */
+    adicionais?: DadosAdicionaisUsuario | null;
+}
+
+export interface DadosAdicionaisUsuario {
+    fotoUrl: string | null;
+    cargo: string | null;
+    whatsapp: string | null;
+    emailContato: string | null;
+    sobre: string | null;
+    cep: string | null;
+    logradouro: string | null;
+    numero: string | null;
+    complemento: string | null;
+    bairro: string | null;
+    cidade: string | null;
+    uf: string | null;
+}
+
+export interface PermissaoHistorico {
+    id: number;
+    em: string;
+    alteradoPorId: number | null;
+    alteradoPorNome: string | null;
+    adicionadas: string[];
+    removidas: string[];
 }
 
 export interface ApiToken {

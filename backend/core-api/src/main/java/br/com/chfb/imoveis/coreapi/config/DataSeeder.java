@@ -25,6 +25,7 @@ import br.com.chfb.imoveis.listing.entity.StatusAnuncio;
 import br.com.chfb.imoveis.listing.entity.TipoImovel;
 import br.com.chfb.imoveis.listing.repository.ImovelRepository;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 
 /**
  * Dados iniciais.
@@ -332,6 +333,10 @@ public class DataSeeder implements ApplicationRunner {
         u.setEmail(email.trim().toLowerCase());
         u.setSenhaHash(encoder.encode(senha));
         u.setPapeis(papeis);
+        if (papeis.contains(Perfil.ADMIN)) {
+            // administrador inicial/demonstração: acesso total (é quem concede as permissões dos demais)
+            u.setPermissoes(EnumSet.of(Permissao.ADMINISTRADOR));
+        }
         u.setCreci(creci);
         u.setTelefone("61900000000");
         return usuarios.save(u);

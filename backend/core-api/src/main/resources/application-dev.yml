@@ -46,8 +46,8 @@ app:
       wss-port: 6001
       force-tls: false
   bootstrap:
-    admin-email: ""
-    admin-senha: ""
+    admin-email: "admin@imoveis.local"
+    admin-senha: "admin12345"
 
 logging:
   level:

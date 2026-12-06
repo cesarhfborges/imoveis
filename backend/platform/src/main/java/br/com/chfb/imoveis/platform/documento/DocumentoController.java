@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
 import br.com.chfb.imoveis.platform.documento.DocumentoDtos.AceitesForm;
 import br.com.chfb.imoveis.platform.documento.DocumentoDtos.DocumentoAdmin;
 import br.com.chfb.imoveis.platform.documento.DocumentoDtos.DocumentoForm;
@@ -70,48 +72,57 @@ public class DocumentoController {
     }
 
     // ---- administração
+    @HasPermission({ Permissao.DOCUMENTOS_LIST })
     @GetMapping("/app/admin/documentos")
     public List<DocumentoAdmin> listar(@RequestParam(defaultValue = "false") boolean excluidos) {
         return documentos.listarAdmin(excluidos);
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_LIST })
     @GetMapping("/app/admin/documentos/{id}")
     public DocumentoAdmin obter(@PathVariable Long id) {
         return documentos.obterAdmin(id);
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_CREATE })
     @PostMapping("/app/admin/documentos")
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentoAdmin criar(@Valid @RequestBody DocumentoForm form, @AuthenticationPrincipal AuthUser u) {
         return documentos.criar(form, u.id());
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_UPDATE })
     @PutMapping("/app/admin/documentos/{id}")
     public DocumentoAdmin atualizar(@PathVariable Long id, @Valid @RequestBody DocumentoForm form, @AuthenticationPrincipal AuthUser u) {
         return documentos.atualizar(id, form, u.id());
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_UPDATE })
     @PatchMapping("/app/admin/documentos/{id}/situacao")
     public DocumentoAdmin situacao(@PathVariable Long id, @RequestBody SituacaoForm form) {
         return documentos.situacao(id, form.ativo());
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_DELETE })
     @DeleteMapping("/app/admin/documentos/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id) {
         documentos.excluir(id);
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_UPDATE })
     @PostMapping("/app/admin/documentos/{id}/restaurar")
     public DocumentoAdmin restaurar(@PathVariable Long id) {
         return documentos.restaurar(id);
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_LIST })
     @GetMapping("/app/admin/documentos/{id}/versoes")
     public List<VersaoResumo> versoes(@PathVariable Long id) {
         return documentos.versoes(id);
     }
 
+    @HasPermission({ Permissao.DOCUMENTOS_LIST })
     @GetMapping("/app/admin/documentos/{id}/versoes/{versao}")
     public VersaoDetalhe versao(@PathVariable Long id, @PathVariable int versao) {
         return documentos.versao(id, versao);

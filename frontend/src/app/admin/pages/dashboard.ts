@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { AdminService } from '@/app/core/services/conta.service';
+import { AuthService } from '@/app/core/services/auth.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { GestaoAnunciosService } from '@/app/core/services/imovel.service';
 import { PeriodoPainel } from '@/app/core/models/models';
@@ -22,7 +23,9 @@ import { dadosBarrasDia, dadosPizza, dadosRanking, numero, opcoesBarra, opcoesPi
     template: `
         <app-page-header titulo="Painel administrativo" subtitulo="Visão geral de anúncios, usuários, visitas e contatos do portal.">
             <app-periodo-select [(periodo)]="periodo" class="flex" />
-            <p-button label="Configurações do site" icon="pi pi-cog" [outlined]="true" routerLink="/admin/configuracoes" />
+            @if (podeConfig) {
+                <p-button label="Configurações do site" icon="pi pi-cog" [outlined]="true" routerLink="/admin/configuracoes" />
+            }
         </app-page-header>
         @if (d(); as d) {
             <div class="grid grid-cols-12 gap-6">
@@ -109,7 +112,13 @@ export class AdminDashboardPage {
     });
     private periodo$ = toObservable(this.periodo);
     d = toSignal(this.periodo$.pipe(switchMap((dias) => this.admin.dashboard(dias).pipe(catchError(() => of(null))))), { initialValue: null });
-    painel = toSignal(this.periodo$.pipe(switchMap((dias) => this.gestao.painel('admin', dias).pipe(catchError(() => of(null))))), { initialValue: null });
+    private auth = inject(AuthService);
+    readonly podeConfig = this.auth.tem('CONFIG_INDEX');
+    /** Resumo de anúncios: só para quem pode ver anúncios. */
+    painel = toSignal(
+        this.periodo$.pipe(switchMap((dias) => (this.auth.tem('ANUNCIOS_LIST') ? this.gestao.painel('admin', dias).pipe(catchError(() => of(null))) : of(null)))),
+        { initialValue: null }
+    );
 
     constructor() {
         inject(ConfigService).definirTitulo('Painel administrativo');

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
-import { LoginRequest, Perfil, RegistroRequest, Sessao } from '@/app/core/models/models';
+import { LoginRequest, Perfil, RegistroRequest, Sessao, Permissao } from '@/app/core/models/models';
 
 /** Sessão do usuário (cookie de sessão do backend). O perfil ativo é o escolhido no login. */
 @Injectable({ providedIn: 'root' })
@@ -18,6 +18,16 @@ export class AuthService {
     readonly usuario = computed(() => this.sessao().usuario);
     readonly isAdmin = computed(() => this.sessao().perfil === 'ADMIN');
     readonly isCorretor = computed(() => this.sessao().perfil === 'CORRETOR');
+    /** Permissões efetivas na área admin (vazio fora dela). */
+    readonly permissoes = computed(() => new Set(this.sessao().perfil === 'ADMIN' ? (this.sessao().permissoes ?? []) : []));
+
+    /** Tem alguma das permissões (ADMINISTRADOR vale por todas). Sem argumentos: qualquer administrador. */
+    tem(...p: Permissao[]): boolean {
+        const minhas = this.permissoes();
+        if (!this.isAdmin()) return false;
+
+        return p.length === 0 || minhas.has('ADMINISTRADOR') || p.some((x) => minhas.has(x));
+    }
 
     /** Garante o cookie CSRF e carrega a sessão atual. */
     async carregar(): Promise<void> {

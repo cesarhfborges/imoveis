@@ -1,5 +1,5 @@
 import { DemoDocumentosDb } from './demo-documentos';
-import { Configuracao, Finalidade, FotoImovel, ImovelDetalhe, OrigemFoto, Perfil, StatusAnuncio, TipoImovel, tipoLabel, Financeira, EtapaContato, StatusVisita } from '@/app/core/models/models';
+import { Configuracao, Permissao, PermissaoHistorico, Finalidade, FotoImovel, ImovelDetalhe, OrigemFoto, Perfil, StatusAnuncio, TipoImovel, tipoLabel, Financeira, EtapaContato, StatusVisita } from '@/app/core/models/models';
 import { CONFIG_PADRAO } from '@/app/core/services/config.service';
 
 /** Usuário do modo demonstração (a senha fica em texto só porque é um banco de mentira no navegador). */
@@ -15,6 +15,9 @@ export interface DemoUsuario {
     fotoUrl: string | null;
     ativo: boolean;
     papeis: Perfil[];
+    /** Administradores (opcional: em bancos antigos, admin sem o campo tem acesso total, como na migration V49). */
+    permissoes?: Permissao[];
+    cargo?: string | null;
     ultimoAcesso: string | null;
     criadoEm: string;
     // "Meus dados" (opcionais: bancos de demonstração antigos não tinham)
@@ -163,6 +166,8 @@ export interface DemoDb {
     visitas?: { id: number; imovelId: number; clienteId: number; inicio: string; fim: string; status: StatusVisita; mensagem: string | null; resposta: string | null; propostoInicio: string | null; criadoEm: string }[];
     /** Pedidos de remoção de conta ("Remover conta" em Meus dados); opcional em bancos antigos. */
     exclusoes?: { usuarioId: number; solicitadaEm: string; removerEm: string; canceladaEm: string | null }[];
+    /** Histórico de alterações de permissões (opcional em bancos antigos). */
+    permissaoHistorico?: (PermissaoHistorico & { usuarioId: number })[];
 }
 
 /** Financeiras fictícias do modo demonstração. */
@@ -229,6 +234,7 @@ export function criarDemoDb(): DemoDb {
             fotoUrl: null,
             ativo: true,
             papeis: ['ADMIN', 'CORRETOR', 'CLIENTE'],
+            permissoes: ['ADMINISTRADOR'],
             ultimoAcesso: null,
             criadoEm: new Date(agora - 90 * dia).toISOString()
         },

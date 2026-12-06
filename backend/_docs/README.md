@@ -71,7 +71,26 @@ Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIG
 - `/conta/login` (front) aceita **Cliente** ou **Corretor**; o perfil **Administrador** só entra por `/admin/login` (`area: "admin"`).
 - A sessão/token carrega **apenas o perfil escolhido** (`ROLE_CLIENTE`, `ROLE_CORRETOR` ou `ROLE_ADMIN`).
 - `/app/corretor/**` e `/api/v1/corretor/**` → CORRETOR (somente os próprios anúncios).
-- `/app/admin/**` e `/api/v1/admin/**` → ADMIN (anúncios de todos, usuários, configurações).
+- `/app/admin/**` e `/api/v1/admin/**` → ADMIN (anúncios de todos, usuários, configurações) **e a permissão do endpoint**.
+
+### Permissões dos administradores
+- Cada administrador tem permissões (`Permissao` no shared-kernel, tabela `usuario_permissoes`): uma por ação de
+  cada área (`CLIENTES_LIST`, `CLIENTES_UPDATE`, `CONFIG_UPDATE`…). **`ADMINISTRADOR`** é a master e vale por todas.
+  Os administradores que já existiam na V49 receberam `ADMINISTRADOR`; o administrador criado no painel nasce sem
+  nenhuma.
+- Endpoint de admin declara a permissão com **`@HasPermission({Permissao.X, Permissao.Y})`** (basta uma da lista;
+  `ADMINISTRADOR` sempre vale). Na classe e no método, as duas se somam (classe `CLIENTES_LIST` + método
+  `CLIENTES_DELETE` = precisa das duas). `@HasPermission({})` = qualquer administrador. Endpoint de admin **sem** a
+  anotação exige `ADMINISTRADOR` (fechado por padrão). Conferida pelo `PermissaoInterceptor`, só nas rotas
+  `/app/admin/**` e `/api/v1/admin/**` (o mesmo método pode atender `/app/corretor`).
+- As permissões são lidas do banco **a cada requisição** (`ContaAtivaFilter` na sessão, `ApiTokenAuthenticationFilter`
+  no token): tirar uma permissão vale na hora. O token de um administrador herda as permissões do dono.
+- Pessoas (`/app/admin/usuarios`): a permissão depende do tipo da conta alvo (`AcessoUsuarios`): dados → `_UPDATE`,
+  senha → `_PASS`, situação → `_DISABLE`, exclusão LGPD → `_DELETE`.
+- Travas: ninguém altera as **próprias** permissões; só se concede ou retira o que se tem (`ADMINISTRADOR`, só quem é
+  `ADMINISTRADOR`); só se edita/troca a senha/desativa/exclui um administrador que não tenha permissões a mais que
+  você; nunca fica sem nenhum `ADMINISTRADOR` ativo. Toda mudança vai para `permissao_historico`.
+- Avisos de moderação vão só para quem tem `DENUNCIAS_LIST` (ou `ADMINISTRADOR`).
 
 ## Principais rotas
 
@@ -87,7 +106,7 @@ Variáveis de produção: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_FRONTEND_ORIG
 | as mesmas rotas em `/app/admin/...` | admin (todos os anúncios) |
 | `GET /app/public/financeiras` (ativas), `GET/POST /app/admin/financeiras`, `PUT/DELETE /app/admin/financeiras/{id}` — bancos e regras da simulação; no `ImovelForm`, `financeirasTodas` + `financeiras` (ids) valem quando `aceitaFinanciamento`; o `ImovelDetalhe` traz `financeiras` (ativas, só venda) para o botão de simular | público / admin |
 | `GET /app/conta/painel` (painel do cliente: contatos enviados, atividade por mês, recomendados, vistos, novidades, quedas de preço, favoritos financiáveis), `GET /app/conta/favoritos/quedas`, `GET /app/conta/favoritos/comparar?ids=1,2,3` (detalhes de até 4 favoritos do próprio usuário, sem contar visita) | logado |
-| `GET /app/admin/dashboard?dias=` (inclui novos cadastros por dia), `GET/POST/PUT/DELETE /app/admin/usuarios` (DELETE só desativa; `GET ?tipo=CLIENTE\|ANUNCIANTE\|ADMIN` lista um tipo de conta, cada conta em uma só lista — usado pelas três telas de pessoas do front), `DELETE /app/admin/usuarios/{id}/definitivo` (exclusão LGPD: apaga a conta e os dados) | admin |
+| `GET /app/admin/dashboard?dias=` (inclui novos cadastros por dia), `GET/POST/PUT/DELETE /app/admin/usuarios` (DELETE só desativa; `GET ?tipo=CLIENTE\|ANUNCIANTE\|ADMIN` lista um tipo de conta, cada conta em uma só lista — usado pelas três telas de pessoas do front), `DELETE /app/admin/usuarios/{id}/definitivo` (exclusão LGPD: apaga a conta e os dados), `PUT /app/admin/usuarios/{id}/permissoes` (`{permissoes: [...]}`, substitui todas), `GET /app/admin/usuarios/{id}/permissoes/historico`; o `UsuarioAdminForm` aceita `adicionais` (foto, cargo, WhatsApp, e-mail de contato, observações e endereço; ausente não mexe) | admin |
 | `GET /app/public/configuracao`, `PUT /app/admin/configuracao` | público / admin |
 | `GET /app/public/documentos`, `GET /app/public/documentos/{slug}`, `GET /app/public/documentos/cadastro?perfil=` — termos de uso, privacidade (LGPD), código de conduta… | público |
 | `GET /app/conta/documentos/pendentes`, `POST /app/conta/documentos/aceites` — aceite obrigatório de quem já tem conta (registra versão, data e IP) | logado |

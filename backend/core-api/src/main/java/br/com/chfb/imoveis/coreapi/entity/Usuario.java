@@ -8,6 +8,7 @@ import java.util.Set;
 
 import br.com.chfb.imoveis.sharedkernel.entity.BaseEntity;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -134,6 +135,27 @@ public class Usuario extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "papel", length = 20)
     private Set<Perfil> papeis = EnumSet.noneOf(Perfil.class);
+
+    /** Permissões na área /admin (só contas com o papel ADMIN); ADMINISTRADOR vale por todas. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "usuario_permissoes", joinColumns = @JoinColumn(name = "usuario_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permissao", length = 40)
+    private Set<Permissao> permissoes = EnumSet.noneOf(Permissao.class);
+
+    /** Cargo/função na equipe (administradores). */
+    @Column(length = 80)
+    private String cargo;
+
+    public Set<Permissao> getPermissoes() { return permissoes; }
+    public void setPermissoes(Set<Permissao> permissoes) { this.permissoes = permissoes; }
+    public String getCargo() { return cargo; }
+    public void setCargo(String cargo) { this.cargo = cargo; }
+
+    /** O que as permissões dão na prática (todas, com ADMINISTRADOR); vazio para quem não é ADMIN. */
+    public Set<Permissao> permissoesEfetivas() {
+        return papeis.contains(Perfil.ADMIN) ? Permissao.efetivas(permissoes) : EnumSet.noneOf(Permissao.class);
+    }
 
     public Set<Perfil> perfisPermitidos() {
         return Perfil.permitidosPara(papeis);

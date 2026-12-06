@@ -1,7 +1,9 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { SiteLayout } from './app/site/layout/site-layout';
 import { AppLayout } from './app/layout/component/app.layout';
-import { adminGuard, contaGuard, corretorGuard } from './app/core/guards/perfil.guard';
+import { AuthService } from './app/core/services/auth.service';
+import { adminGuard, contaGuard, corretorGuard, permissaoGuard } from './app/core/guards/perfil.guard';
 
 /**
  * Três partes:
@@ -70,28 +72,37 @@ export const appRoutes: Routes = [
         data: { area: 'admin' },
         children: [
             { path: '', loadComponent: () => import('./app/admin/pages/dashboard').then((m) => m.AdminDashboardPage) },
-            { path: 'anuncios', loadComponent: () => import('./app/shared/pages/anuncios-lista-page').then((m) => m.AnunciosListaPage), data: { area: 'admin' } },
-            { path: 'anuncios/novo', loadComponent: () => import('./app/shared/pages/anuncio-edicao-page').then((m) => m.AnuncioEdicaoPage), data: { area: 'admin' } },
-            { path: 'anuncios/:id', loadComponent: () => import('./app/shared/pages/anuncio-edicao-page').then((m) => m.AnuncioEdicaoPage), data: { area: 'admin' } },
-            { path: 'anuncios/:id/relatorio', loadComponent: () => import('./app/shared/pages/relatorio-anuncio-page').then((m) => m.RelatorioAnuncioPage), data: { area: 'admin' } },
-            { path: 'contatos', loadComponent: () => import('./app/shared/pages/contatos-page').then((m) => m.ContatosPage), data: { area: 'admin' } },
-            { path: 'denuncias', loadComponent: () => import('./app/admin/pages/denuncias').then((m) => m.AdminDenunciasPage) },
-            { path: 'denuncias/:imovelId', loadComponent: () => import('./app/admin/pages/denuncias-imovel').then((m) => m.AdminDenunciasImovelPage) },
-            { path: 'moderacao', loadComponent: () => import('./app/admin/pages/moderacao-regras').then((m) => m.ModeracaoRegrasPage) },
-            { path: 'calendario', loadComponent: () => import('./app/admin/pages/calendario').then((m) => m.CalendarioPage) },
+            { path: 'anuncios', canActivate: [permissaoGuard('ANUNCIOS_LIST')], loadComponent: () => import('./app/shared/pages/anuncios-lista-page').then((m) => m.AnunciosListaPage), data: { area: 'admin' } },
+            { path: 'anuncios/novo', canActivate: [permissaoGuard('ANUNCIOS_CREATE')], loadComponent: () => import('./app/shared/pages/anuncio-edicao-page').then((m) => m.AnuncioEdicaoPage), data: { area: 'admin' } },
+            { path: 'anuncios/:id', canActivate: [permissaoGuard('ANUNCIOS_LIST')], loadComponent: () => import('./app/shared/pages/anuncio-edicao-page').then((m) => m.AnuncioEdicaoPage), data: { area: 'admin' } },
+            { path: 'anuncios/:id/relatorio', canActivate: [permissaoGuard('ANUNCIOS_REPORT')], loadComponent: () => import('./app/shared/pages/relatorio-anuncio-page').then((m) => m.RelatorioAnuncioPage), data: { area: 'admin' } },
+            { path: 'contatos', canActivate: [permissaoGuard('CONTATOS_LIST')], loadComponent: () => import('./app/shared/pages/contatos-page').then((m) => m.ContatosPage), data: { area: 'admin' } },
+            { path: 'denuncias', canActivate: [permissaoGuard('DENUNCIAS_LIST')], loadComponent: () => import('./app/admin/pages/denuncias').then((m) => m.AdminDenunciasPage) },
+            { path: 'denuncias/:imovelId', canActivate: [permissaoGuard('DENUNCIAS_LIST')], loadComponent: () => import('./app/admin/pages/denuncias-imovel').then((m) => m.AdminDenunciasImovelPage) },
+            { path: 'moderacao', canActivate: [permissaoGuard('MODERACAO_INDEX')], loadComponent: () => import('./app/admin/pages/moderacao-regras').then((m) => m.ModeracaoRegrasPage) },
+            { path: 'calendario', canActivate: [permissaoGuard('CALENDARIO_INDEX')], loadComponent: () => import('./app/admin/pages/calendario').then((m) => m.CalendarioPage) },
             // uma tela por tipo de conta (mesmo componente; o tipo vem do data da rota)
-            { path: 'usuarios', pathMatch: 'full', redirectTo: 'usuarios/clientes' },
-            { path: 'usuarios/clientes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'CLIENTE' } },
-            { path: 'usuarios/anunciantes', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ANUNCIANTE' } },
-            { path: 'usuarios/administradores', loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ADMIN' } },
+            // a primeira lista de pessoas que o administrador pode ver
+            {
+                path: 'usuarios',
+                pathMatch: 'full',
+                redirectTo: () => {
+                    const auth = inject(AuthService);
+
+                    return auth.tem('CLIENTES_LIST') ? '/admin/usuarios/clientes' : auth.tem('ANUNCIANTES_LIST') ? '/admin/usuarios/anunciantes' : '/admin/usuarios/administradores';
+                }
+            },
+            { path: 'usuarios/clientes', canActivate: [permissaoGuard('CLIENTES_LIST')], loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'CLIENTE' } },
+            { path: 'usuarios/anunciantes', canActivate: [permissaoGuard('ANUNCIANTES_LIST')], loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ANUNCIANTE' } },
+            { path: 'usuarios/administradores', canActivate: [permissaoGuard('ADMINS_LIST')], loadComponent: () => import('./app/admin/pages/usuarios').then((m) => m.UsuariosPage), data: { tipoConta: 'ADMIN' } },
             // administrador: cadastro e edição em página própria (onde ficam as permissões)
-            { path: 'usuarios/administradores/novo', loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
-            { path: 'usuarios/administradores/:id', loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
-            { path: 'configuracoes', loadComponent: () => import('./app/admin/pages/configuracoes').then((m) => m.ConfiguracoesPage) },
-            { path: 'avisos', loadComponent: () => import('./app/admin/pages/avisos').then((m) => m.AvisosPage) },
-            { path: 'financeiras', loadComponent: () => import('./app/admin/pages/financeiras').then((m) => m.FinanceirasPage) },
-            { path: 'documentos/novo', loadComponent: () => import('./app/admin/pages/documento-edicao').then((m) => m.DocumentoEdicaoPage) },
-            { path: 'documentos/:id', loadComponent: () => import('./app/admin/pages/documento-edicao').then((m) => m.DocumentoEdicaoPage) },
+            { path: 'usuarios/administradores/novo', canActivate: [permissaoGuard('ADMINS_CREATE')], loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
+            { path: 'usuarios/administradores/:id', canActivate: [permissaoGuard('ADMINS_LIST')], loadComponent: () => import('./app/admin/pages/administrador-edicao').then((m) => m.AdministradorEdicaoPage) },
+            { path: 'configuracoes', canActivate: [permissaoGuard('CONFIG_INDEX', 'DOCUMENTOS_LIST')], loadComponent: () => import('./app/admin/pages/configuracoes').then((m) => m.ConfiguracoesPage) },
+            { path: 'avisos', canActivate: [permissaoGuard('AVISOS_LIST')], loadComponent: () => import('./app/admin/pages/avisos').then((m) => m.AvisosPage) },
+            { path: 'financeiras', canActivate: [permissaoGuard('FINANCEIRAS_LIST')], loadComponent: () => import('./app/admin/pages/financeiras').then((m) => m.FinanceirasPage) },
+            { path: 'documentos/novo', canActivate: [permissaoGuard('DOCUMENTOS_CREATE')], loadComponent: () => import('./app/admin/pages/documento-edicao').then((m) => m.DocumentoEdicaoPage) },
+            { path: 'documentos/:id', canActivate: [permissaoGuard('DOCUMENTOS_LIST')], loadComponent: () => import('./app/admin/pages/documento-edicao').then((m) => m.DocumentoEdicaoPage) },
             { path: 'api', loadComponent: () => import('./app/shared/pages/api-tokens-page').then((m) => m.ApiTokensPage) },
             { path: 'perfil', loadComponent: () => import('./app/conta/pages/perfil').then((m) => m.PerfilPage) }
         ]

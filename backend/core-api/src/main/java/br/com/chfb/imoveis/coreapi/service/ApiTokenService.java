@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import br.com.chfb.imoveis.sharedkernel.exception.ForbiddenException;
 import br.com.chfb.imoveis.sharedkernel.exception.NotFoundException;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 
 /** Tokens pessoais para a API aberta. Formato: {@code imv_} + 40 caracteres aleatórios. */
 @Service
@@ -77,9 +79,13 @@ public class ApiTokenService {
         t.setRevogado(true);
     }
 
+    /** Token válido: o usuário e, se o token for de ADMIN, as permissões efetivas do dono (lidas agora). */
+    public record TokenValido(AuthUser usuario, Set<Permissao> permissoes) {
+    }
+
     /** Valida o token e devolve o usuário com o perfil do token. */
     @Transactional
-    public Optional<AuthUser> autenticar(String valor) {
+    public Optional<TokenValido> autenticar(String valor) {
         if (valor == null || !valor.startsWith(PREFIXO) || valor.length() > 100) {
             return Optional.empty();
         }
@@ -94,7 +100,8 @@ public class ApiTokenService {
                         t.setUltimoUso(agora);
                     }
                     Usuario us = t.getUsuario();
-                    return new AuthUser(us.getId(), us.getNome(), us.getEmail(), t.getPerfil(), AuthUser.VIA_TOKEN);
+                    return new TokenValido(new AuthUser(us.getId(), us.getNome(), us.getEmail(), t.getPerfil(), AuthUser.VIA_TOKEN),
+                            us.permissoesEfetivas());
                 });
     }
 

@@ -1,5 +1,11 @@
 package br.com.chfb.imoveis.coreapi.controller;
 
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
+import br.com.chfb.imoveis.coreapi.security.Permissoes;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissaoHistoricoDto;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissoesForm;
+import java.util.List;
 import java.time.LocalDate;
 
 import org.springframework.http.HttpStatus;
@@ -28,7 +34,7 @@ import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
 import jakarta.validation.Valid;
 
-/** Gestão de usuários e painel geral (somente ADMIN, pela área /admin). */
+/** Gestão de usuários e painel geral (área /admin; permissões por tipo de conta, ver AcessoUsuarios). */
 @RestController
 @RequestMapping("/app/admin")
 public class AdminUsuarioController {
@@ -43,6 +49,7 @@ public class AdminUsuarioController {
         this.exclusao = exclusao;
     }
 
+    @HasPermission({})
     @GetMapping("/dashboard")
     public DashboardDto dashboard(@RequestParam(defaultValue = "30") int dias, @AuthenticationPrincipal AuthUser u) {
         int periodo = PainelService.PERIODOS.contains(dias) ? dias : 30;
@@ -53,41 +60,65 @@ public class AdminUsuarioController {
                 usuarios.cadastrosPorDia(LocalDate.now(PainelService.FUSO).minusDays(periodo - 1L)));
     }
 
+    // A permissão depende do tipo da conta alvo: conferida no UsuarioService (AcessoUsuarios), com as permissões
+    // carregadas do banco nesta requisição (Permissoes.doAtual()).
+
+    @HasPermission({})
     @GetMapping("/usuarios")
     public PageResponse<UsuarioDto> listar(@RequestParam(required = false) String q,
             @RequestParam(required = false) TipoConta tipo, @RequestParam(required = false) Perfil papel,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return usuarios.buscar(q, tipo, papel, page, size);
+        return usuarios.buscar(q, tipo, papel, page, size, Permissoes.doAtual());
     }
 
+    @HasPermission({})
     @GetMapping("/usuarios/{id}")
     public UsuarioDto obter(@PathVariable Long id) {
-        return UsuarioDto.of(usuarios.obter(id));
+        return usuarios.obterPeloAdmin(id, Permissoes.doAtual());
     }
 
+    @HasPermission({})
     @PostMapping("/usuarios")
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioDto criar(@Valid @RequestBody UsuarioAdminForm form) {
-        return usuarios.criarPeloAdmin(form);
+        return usuarios.criarPeloAdmin(form, Permissoes.doAtual());
     }
 
+    @HasPermission({})
     @PutMapping("/usuarios/{id}")
     public UsuarioDto atualizar(@PathVariable Long id, @Valid @RequestBody UsuarioAdminForm form,
             @AuthenticationPrincipal AuthUser admin) {
-        return usuarios.atualizarPeloAdmin(id, form, admin);
+        return usuarios.atualizarPeloAdmin(id, form, admin, Permissoes.doAtual());
+    }
+
+    /** Permissões de um administrador: só por aqui (o PUT acima e "Meu perfil" não mexem nelas). */
+    @HasPermission({ Permissao.ADMINS_PERMISSIONS })
+    @PutMapping("/usuarios/{id}/permissoes")
+    public UsuarioDto permissoes(@PathVariable Long id, @Valid @RequestBody PermissoesForm form,
+            @AuthenticationPrincipal AuthUser admin) {
+        return usuarios.atualizarPermissoes(id, form.permissoes(), admin, Permissoes.doAtual());
+    }
+
+    @HasPermission({})
+    @GetMapping("/usuarios/{id}/permissoes/historico")
+    public List<PermissaoHistoricoDto> historicoPermissoes(@PathVariable Long id) {
+        return usuarios.historicoPermissoes(id, Permissoes.doAtual());
     }
 
     /** Desativa a conta (os anúncios e o histórico são mantidos). */
+    @HasPermission({})
     @DeleteMapping("/usuarios/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desativar(@PathVariable Long id, @AuthenticationPrincipal AuthUser admin) {
-        usuarios.excluir(id, admin);
+        usuarios.excluir(id, admin, Permissoes.doAtual());
     }
 
     /** Exclusão definitiva (LGPD): apaga a conta e os dados dela. Não pode ser desfeita. */
+    @HasPermission({})
     @DeleteMapping("/usuarios/{id}/definitivo")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluirDefinitivamente(@PathVariable Long id, @AuthenticationPrincipal AuthUser admin) {
+        usuarios.conferirExclusaoDefinitiva(id, Permissoes.doAtual());
         exclusao.excluirDefinitivamente(id, admin);
     }
 }

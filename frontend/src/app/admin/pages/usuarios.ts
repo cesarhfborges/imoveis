@@ -18,7 +18,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { debounceTime } from 'rxjs';
-import { PageResponse, Perfil, TipoAnunciante, TipoConta, Usuario } from '@/app/core/models/models';
+import { PageResponse, Perfil, TipoAnunciante, TipoConta, Usuario, Permissao } from '@/app/core/models/models';
 import { TelefonePipe, digitos } from '@/app/core/pipes/formatos';
 import { documentoValido, erroDocumento } from '@/app/core/pipes/documentos';
 import { AdminService } from '@/app/core/services/conta.service';
@@ -57,6 +57,7 @@ const TELAS: Record<TipoConta, { titulo: string; subtitulo: string; novo: string
 
 /** O papel que define cada tipo de conta (o backend completa: conta sem CORRETOR também é cliente). */
 const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORRETOR', ADMIN: 'ADMIN' };
+const PREFIXO: Record<TipoConta, string> = { CLIENTE: 'CLIENTES', ANUNCIANTE: 'ANUNCIANTES', ADMIN: 'ADMINS' };
 
 /**
  * Pessoas da administração, uma tela por tipo de conta (rotas /admin/usuarios/clientes, /anunciantes e
@@ -88,7 +89,9 @@ const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORR
     ],
     template: `
         <app-page-header [titulo]="tela().titulo" [subtitulo]="tela().subtitulo">
-            <p-button [label]="tela().novo" icon="pi pi-user-plus" (onClick)="abrir(null)" />
+            @if (pode().criar) {
+                <p-button [label]="tela().novo" icon="pi pi-user-plus" (onClick)="abrir(null)" />
+            }
         </app-page-header>
         <div class="card">
             <div class="flex flex-col sm:flex-row gap-3 mb-4">
@@ -134,11 +137,21 @@ const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORR
                         <td><p-tag [value]="u.ativo ? 'Ativo' : 'Desativado'" [severity]="u.ativo ? 'success' : 'warn'" /></td>
                         <td>{{ u.ultimoAcesso ? (u.ultimoAcesso | date: 'dd/MM/yy HH:mm') : '—' }}</td>
                         <td class="text-right whitespace-nowrap">
-                            <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" (onClick)="abrir(u)" [ariaLabel]="'Editar ' + u.nome" pTooltip="Editar dados e senha" tooltipPosition="top" />
-                            @if (u.ativo && u.id !== meuId) {
+                            @if (pode().abrir) {
+                                <p-button
+                                    [icon]="pode().editar ? 'pi pi-pencil' : 'pi pi-eye'"
+                                    [text]="true"
+                                    [rounded]="true"
+                                    (onClick)="abrir(u)"
+                                    [ariaLabel]="(pode().editar ? 'Editar ' : 'Abrir ') + u.nome"
+                                    [pTooltip]="pode().editar ? 'Editar cadastro' : 'Abrir cadastro'"
+                                    tooltipPosition="top"
+                                />
+                            }
+                            @if (pode().desativar && u.ativo && u.id !== meuId) {
                                 <p-button icon="pi pi-ban" severity="danger" [text]="true" [rounded]="true" (onClick)="desativar(u)" [ariaLabel]="'Desativar ' + u.nome" pTooltip="Desativar conta (bloqueia o acesso)" tooltipPosition="top" />
                             }
-                            @if (u.id !== meuId) {
+                            @if (pode().excluir && u.id !== meuId) {
                                 <p-button
                                     icon="pi pi-trash"
                                     severity="danger"
@@ -222,14 +235,21 @@ const PAPEL: Record<TipoConta, Perfil> = { CLIENTE: 'CLIENTE', ANUNCIANTE: 'CORR
                     </div>
                 }
                 <label class="flex items-center gap-2"><p-toggleswitch formControlName="ativo" inputId="us-ativo" /> Conta ativa</label>
-                <div class="flex flex-col gap-2">
-                    <label for="us-senha">{{ editando() ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial' }}</label>
-                    <p-password inputId="us-senha" appTeclado="senha" formControlName="senha" [toggleMask]="true" [feedback]="false" [fluid]="true" autocomplete="new-password" />
-                </div>
+                @if (!editando() || pode().senha) {
+                    <div class="flex flex-col gap-2">
+                        <label for="us-senha">{{ editando() ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial' }}</label>
+                        <p-password inputId="us-senha" appTeclado="senha" formControlName="senha" [toggleMask]="true" [feedback]="false" [fluid]="true" autocomplete="new-password" />
+                    </div>
+                }
+                @if (editando() && !pode().editar) {
+                    <p class="text-xs text-muted-color m-0"><i class="pi pi-lock mr-1" aria-hidden="true"></i>Você não tem permissão para editar os dados desta conta{{ pode().senha || pode().desativar ? '; só o que está liberado pode ser alterado' : '' }}.</p>
+                }
             </form>
             <ng-template #footer>
                 <p-button label="Cancelar" severity="secondary" [text]="true" (onClick)="dialogo.set(false)" />
-                <p-button label="Salvar" icon="pi pi-check" (onClick)="salvar()" [loading]="salvando()" />
+                @if (!editando() || pode().editar || pode().senha || pode().desativar) {
+                    <p-button label="Salvar" icon="pi pi-check" (onClick)="salvar()" [loading]="salvando()" />
+                }
             </ng-template>
         </p-dialog>
 
@@ -266,12 +286,23 @@ export class UsuariosPage {
     private fb = inject(NonNullableFormBuilder);
     private router = inject(Router);
     private config = inject(ConfigService);
-    meuId = inject(AuthService).usuario()?.id;
+    private auth = inject(AuthService);
+    meuId = this.auth.usuario()?.id;
 
     /** Tipo de conta desta tela (data da rota). */
     tipoConta = input<TipoConta>('CLIENTE');
     tela = computed(() => TELAS[this.tipoConta()]);
     anunciantes = computed(() => this.tipoConta() === 'ANUNCIANTE');
+    /** O que o administrador logado pode fazer com este tipo de conta (o backend confere de novo). */
+    pode = computed(() => {
+        const prefixo = PREFIXO[this.tipoConta()];
+        const tem = (acao: string) => this.auth.tem(`${prefixo}_${acao}` as Permissao);
+        const editar = tem('UPDATE');
+        const senha = tem('PASS');
+        const desativar = tem('DISABLE');
+
+        return { criar: tem('CREATE'), editar, senha, desativar, excluir: tem('DELETE'), abrir: tem('LIST') && (this.tipoConta() === 'ADMIN' || editar || senha || desativar) };
+    });
     busca = new FormControl('');
 
     pagina = signal<PageResponse<Usuario>>({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
@@ -371,6 +402,15 @@ export class UsuariosPage {
             tipoAnunciante: u?.tipoAnunciante === 'IMOBILIARIA' ? 'IMOBILIARIA' : 'CORRETOR',
             documento: u?.documento ?? ''
         });
+        // cada parte com a sua permissão: dados, senha e situação
+        const p = this.pode();
+        const dados = ['nome', 'email', 'telefone', 'creci', 'tipoAnunciante', 'documento'] as const;
+        for (const k of dados) {
+            if (u && !p.editar) this.form.controls[k].disable({ emitEvent: false });
+            else this.form.controls[k].enable({ emitEvent: false });
+        }
+        if (u && (!p.desativar || u.id === this.meuId)) this.form.controls.ativo.disable({ emitEvent: false });
+        else this.form.controls.ativo.enable({ emitEvent: false });
         this.dialogo.set(true);
     }
 

@@ -121,7 +121,7 @@ public class AuthService {
         Set<Perfil> perfis = u.perfisPermitidos();
         return new Sessao(true,
                 new UsuarioSessao(u.getId(), u.getNome(), u.getEmail(), u.getTelefone(), u.getCreci(), u.getFotoUrl()),
-                auth.perfil(), perfis);
+                auth.perfil(), perfis, auth.perfil() == Perfil.ADMIN ? u.permissoesEfetivas() : Set.of());
     }
 
     private static String semAcesso(Usuario u, Perfil perfil) {

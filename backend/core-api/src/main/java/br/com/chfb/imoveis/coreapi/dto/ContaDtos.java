@@ -2,20 +2,25 @@ package br.com.chfb.imoveis.coreapi.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import br.com.chfb.imoveis.coreapi.entity.ApiToken;
+import br.com.chfb.imoveis.coreapi.entity.PermissaoHistorico;
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** DTOs da conta do usuário, gestão de usuários e tokens de API. */
@@ -64,7 +69,8 @@ public final class ContaDtos {
             Instant banidoEm, String banidoMotivo, String razaoSocial, String whatsapp, String emailContato,
             String site, String instagram, String facebook, String sobre, String creciUf, String regioesAtuacao,
             Short atuandoDesde, String cep, String logradouro, String numero, String complemento, String bairro,
-            String cidade, String uf, BigDecimal latitude, BigDecimal longitude, boolean perfilPublico, String capaUrl) {
+            String cidade, String uf, BigDecimal latitude, BigDecimal longitude, boolean perfilPublico, String capaUrl,
+            String cargo, Set<Permissao> permissoes) {
 
         public static UsuarioDto of(Usuario u) {
             return new UsuarioDto(u.getId(), u.getNome(), u.getEmail(), u.getTelefone(), u.getCreci(), u.getDocumento(),
@@ -73,7 +79,8 @@ public final class ContaDtos {
                     u.getBanidoEm(), u.getBanidoMotivo(), u.getRazaoSocial(), u.getWhatsapp(), u.getEmailContato(),
                     u.getSite(), u.getInstagram(), u.getFacebook(), u.getSobre(), u.getCreciUf(), u.getRegioesAtuacao(),
                     u.getAtuandoDesde(), u.getCep(), u.getLogradouro(), u.getNumero(), u.getComplemento(), u.getBairro(),
-                    u.getCidade(), u.getUf(), u.getLatitude(), u.getLongitude(), u.isPerfilPublico(), u.getCapaUrl());
+                    u.getCidade(), u.getUf(), u.getLatitude(), u.getLongitude(), u.isPerfilPublico(), u.getCapaUrl(),
+                    u.getCargo(), Set.copyOf(u.getPermissoes()));
         }
     }
 
@@ -88,7 +95,39 @@ public final class ContaDtos {
             /** corretores: CORRETOR (CPF) ou IMOBILIARIA (CNPJ) */
             @Pattern(regexp = "CORRETOR|IMOBILIARIA") String tipoAnunciante,
             /** corretores: CPF ou CNPJ conforme o tipo; vazio apaga */
-            @Pattern(regexp = "^$|^\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}$|^\\d{2}\\.?\\d{3}\\.?\\d{3}/?\\d{4}-?\\d{2}$", message = "CPF ou CNPJ inválido") String documento) {
+            @Pattern(regexp = "^$|^\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}$|^\\d{2}\\.?\\d{3}\\.?\\d{3}/?\\d{4}-?\\d{2}$", message = "CPF ou CNPJ inválido") String documento,
+            /** cadastro completo (página do administrador); nulo não mexe nesses dados */
+            @Valid DadosAdicionais adicionais) {
+    }
+
+    /** Dados além do básico, editados na página do administrador. Campos vazios apagam. */
+    public record DadosAdicionais(
+            @Size(max = 500) String fotoUrl,
+            @Size(max = 80) String cargo,
+            @Size(max = 30) String whatsapp,
+            @Email @Size(max = 160) String emailContato,
+            @Size(max = 2000) String sobre,
+            @Pattern(regexp = "^$|^\\d{2}\\.?\\d{3}-?\\d{3}$", message = "CEP inválido") String cep,
+            @Size(max = 160) String logradouro, @Size(max = 20) String numero, @Size(max = 80) String complemento,
+            @Size(max = 80) String bairro, @Size(max = 80) String cidade,
+            @Pattern(regexp = "^$|^[A-Z]{2}$", message = "UF inválida") String uf) {
+    }
+
+    /** Permissões de um administrador (substitui todas). */
+    public record PermissoesForm(@NotNull Set<Permissao> permissoes) {
+    }
+
+    public record PermissaoHistoricoDto(Long id, Instant em, Long alteradoPorId, String alteradoPorNome,
+            List<String> adicionadas, List<String> removidas) {
+
+        public static PermissaoHistoricoDto of(PermissaoHistorico h) {
+            return new PermissaoHistoricoDto(h.getId(), h.getCriadoEm(), h.getAlteradoPorId(), h.getAlteradoPorNome(),
+                    lista(h.getAdicionadas()), lista(h.getRemovidas()));
+        }
+
+        private static List<String> lista(String s) {
+            return s == null || s.isBlank() ? List.of() : List.of(s.split(","));
+        }
     }
 
     /**

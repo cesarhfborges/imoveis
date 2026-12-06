@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
 import br.com.chfb.imoveis.moderation.dto.ModeracaoDtos.AcaoImovelForm;
 import br.com.chfb.imoveis.moderation.dto.ModeracaoDtos.ConfigDto;
 import br.com.chfb.imoveis.moderation.dto.ModeracaoDtos.ContadorDto;
@@ -53,40 +55,47 @@ public class ModeracaoAdminController {
         this.automacao = automacao;
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_LIST })
     @GetMapping("/denuncias")
     public PageResponse<GrupoDto> listar(@RequestParam(defaultValue = "ABERTAS") String filtro,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return denuncias.gruposAdmin(filtro, page, size);
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_LIST })
     @GetMapping("/denuncias/contador")
     public ContadorDto contador() {
         return denuncias.contadorAdmin();
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_LIST })
     @GetMapping("/imoveis/{imovelId}")
     public PendenciasImovelDto doImovel(@PathVariable Long imovelId) {
         return denuncias.pendenciasAdmin(imovelId);
     }
 
+    @HasPermission({ Permissao.MODERACAO_ACTION })
     @PostMapping("/imoveis/{imovelId}/acao")
     public PendenciasImovelDto acao(@PathVariable Long imovelId, @Valid @RequestBody AcaoImovelForm form,
             @AuthenticationPrincipal AuthUser u) {
         return denuncias.acaoNoImovel(imovelId, form, u);
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_RESPOND })
     @PostMapping("/denuncias/{id}/mensagens")
     public DenunciaDto mensagem(@PathVariable Long id, @Valid @RequestBody MensagemAdminForm form,
             @AuthenticationPrincipal AuthUser u) {
         return denuncias.mensagemAdmin(id, form, u);
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_DECIDE })
     @PostMapping("/denuncias/{id}/aprovar")
     public DenunciaDto aprovar(@PathVariable Long id, @Valid @RequestBody(required = false) DecisaoForm form,
             @AuthenticationPrincipal AuthUser u) {
         return denuncias.aprovar(id, form, u);
     }
 
+    @HasPermission({ Permissao.DENUNCIAS_DECIDE })
     @PostMapping("/denuncias/{id}/improcedente")
     public DenunciaDto improcedente(@PathVariable Long id, @Valid @RequestBody(required = false) DecisaoForm form,
             @AuthenticationPrincipal AuthUser u) {
@@ -94,6 +103,7 @@ public class ModeracaoAdminController {
     }
 
     /** Abre a apuração (a empresa vai verificar): o prazo do anunciante para. */
+    @HasPermission({ Permissao.DENUNCIAS_DECIDE })
     @PostMapping("/denuncias/{id}/apuracao")
     public DenunciaDto apuracao(@PathVariable Long id, @Valid @RequestBody ApuracaoForm form,
             @AuthenticationPrincipal AuthUser u) {
@@ -101,6 +111,7 @@ public class ModeracaoAdminController {
     }
 
     /** A denúncia procede: aplica a medida no anúncio e conta para o banimento automático da conta. */
+    @HasPermission({ Permissao.DENUNCIAS_DECIDE })
     @PostMapping("/denuncias/{id}/procedente")
     public DenunciaDto procedente(@PathVariable Long id, @Valid @RequestBody ProcedenteForm form,
             @AuthenticationPrincipal AuthUser u) {
@@ -108,6 +119,7 @@ public class ModeracaoAdminController {
     }
 
     /** Revê um julgamento encerrado: a denúncia volta para análise, sem julgamento. */
+    @HasPermission({ Permissao.DENUNCIAS_DECIDE })
     @PostMapping("/denuncias/{id}/reabrir")
     public DenunciaDto reabrir(@PathVariable Long id, @Valid @RequestBody ReaberturaForm form,
             @AuthenticationPrincipal AuthUser u) {
@@ -115,6 +127,7 @@ public class ModeracaoAdminController {
     }
 
     /** Roda a passada da automação agora (sem esperar o próximo minuto). */
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PostMapping("/automacao/processar")
     public Map<String, Integer> processarAgora() {
         return Map.of("acoes", automacao.processar());
@@ -122,54 +135,64 @@ public class ModeracaoAdminController {
 
     // ------------------------------------------------------------------ regras
 
+    @HasPermission({ Permissao.MODERACAO_INDEX })
     @GetMapping("/config")
     public ConfigDto config() {
         return regras.obterConfig();
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PutMapping("/config")
     public ConfigDto salvarConfig(@Valid @RequestBody ConfigDto form) {
         return regras.salvarConfig(form);
     }
 
+    @HasPermission({ Permissao.MODERACAO_INDEX, Permissao.DENUNCIAS_LIST })
     @GetMapping("/gravidades")
     public List<GravidadeDto> gravidades() {
         return regras.gravidades();
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PostMapping("/gravidades")
     @ResponseStatus(HttpStatus.CREATED)
     public GravidadeDto criarGravidade(@Valid @RequestBody GravidadeForm form) {
         return regras.salvarGravidade(null, form);
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PutMapping("/gravidades/{id}")
     public GravidadeDto atualizarGravidade(@PathVariable Long id, @Valid @RequestBody GravidadeForm form) {
         return regras.salvarGravidade(id, form);
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @DeleteMapping("/gravidades/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluirGravidade(@PathVariable Long id) {
         regras.excluirGravidade(id);
     }
 
+    @HasPermission({ Permissao.MODERACAO_INDEX, Permissao.DENUNCIAS_LIST })
     @GetMapping("/tipos")
     public List<TipoDto> tipos() {
         return regras.tipos();
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PostMapping("/tipos")
     @ResponseStatus(HttpStatus.CREATED)
     public TipoDto criarTipo(@Valid @RequestBody TipoForm form) {
         return regras.salvarTipo(null, form);
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @PutMapping("/tipos/{id}")
     public TipoDto atualizarTipo(@PathVariable Long id, @Valid @RequestBody TipoForm form) {
         return regras.salvarTipo(id, form);
     }
 
+    @HasPermission({ Permissao.MODERACAO_UPDATE })
     @DeleteMapping("/tipos/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluirTipo(@PathVariable Long id) {

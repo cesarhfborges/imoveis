@@ -4,9 +4,10 @@ import java.util.List;
 import java.util.Set;
 
 import br.com.chfb.imoveis.platform.documento.DocumentoDtos.AceiteItem;
-import jakarta.validation.Valid;
-
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -45,10 +46,12 @@ public final class AuthDtos {
     public record UsuarioSessao(Long id, String nome, String email, String telefone, String creci, String fotoUrl) {
     }
 
-    public record Sessao(boolean autenticado, UsuarioSessao usuario, Perfil perfil, Set<Perfil> perfisDisponiveis) {
+    /** @param permissoes na sessão de ADMIN, as permissões efetivas (com ADMINISTRADOR, todas); senão vazio */
+    public record Sessao(boolean autenticado, UsuarioSessao usuario, Perfil perfil, Set<Perfil> perfisDisponiveis,
+            Set<Permissao> permissoes) {
 
         public static Sessao anonima() {
-            return new Sessao(false, null, null, Set.of());
+            return new Sessao(false, null, null, Set.of(), Set.of());
         }
     }
 

@@ -38,14 +38,17 @@ Referência completa de rotas, segurança e perfis: `_docs/README.md`.
 - `/api/v1/**`: Bearer `imv_…`, só o hash SHA-256 fica no banco.
 - `/app/corretor/**` e `/api/v1/corretor/**` → `ROLE_CORRETOR`, **somente os próprios anúncios** (sempre filtrar pelo
   usuário autenticado no service, não só no controller).
-- `/app/admin/**` e `/api/v1/admin/**` → `ROLE_ADMIN`.
+- `/app/admin/**` e `/api/v1/admin/**` → `ROLE_ADMIN` **+ permissão do endpoint**: todo endpoint de admin novo leva
+  `@HasPermission({Permissao.X})` (shared-kernel); sem ela, só `ADMINISTRADOR` acessa. Permissão nova: inclua em
+  `Permissao.java` **e** no catálogo do front (`core/models/permissoes.ts`, com o texto do tooltip) e no demo
+  (`core/demo/demo-permissoes.ts`). Detalhes em `_docs/README.md` (Permissões dos administradores).
 - Rota nova: declare a autorização explicitamente na configuração de segurança do `core-api`.
 
 ## Banco e migrations (Flyway)
 
 - Cada módulo tem suas migrations em `src/main/resources/db/migration`, mas **a numeração é global** entre todos os
   módulos. Antes de criar uma, verifique a maior versão existente:
-  `ls backend/*/src/main/resources/db/migration` (hoje a última é **V48**; a próxima é V49).
+  `ls backend/*/src/main/resources/db/migration` (hoje a última é **V49**; a próxima é V50).
 - Nunca edite uma migration já aplicada; crie outra.
 - Nome: `V<n>__descricao_em_snake_case.sql`, colocada no módulo dono da tabela.
 - Banco de dev: `jdbc:postgresql://localhost:5432/imoveis`, usuário `admin` / `secretpassword`

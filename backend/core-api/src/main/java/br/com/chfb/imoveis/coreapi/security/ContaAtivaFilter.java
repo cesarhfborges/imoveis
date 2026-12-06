@@ -3,12 +3,14 @@ package br.com.chfb.imoveis.coreapi.security;
 import java.io.IOException;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.coreapi.repository.UsuarioRepository;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +20,8 @@ import jakarta.servlet.http.HttpSession;
 /**
  * Derruba na hora a sessão de uma conta que foi desativada ou banida, ou que perdeu o perfil com que entrou (ex.: corretor
  * logado como cliente antes de as contas serem separadas), sem esperar a sessão expirar: a cada requisição autenticada
- * por sessão confere se a conta continua ativa e com acesso ao perfil da sessão.
+ * por sessão confere se a conta continua ativa e com acesso ao perfil da sessão. Também carrega as permissões atuais do
+ * administrador (ver {@link Permissoes}).
  */
 public class ContaAtivaFilter extends OncePerRequestFilter {
 
@@ -49,6 +52,10 @@ public class ContaAtivaFilter extends OncePerRequestFilter {
                 JsonErrorWriter.write(req, res, 401, "Unauthorized", motivo);
                 return;
             }
+            // permissões do administrador lidas agora: alteração vale já nesta requisição (só nesta; não vai à sessão)
+            SecurityContext ctx = SecurityContextHolder.createEmptyContext();
+            ctx.setAuthentication(Permissoes.autenticacao(u, conta.permissoesEfetivas()));
+            SecurityContextHolder.setContext(ctx);
         }
         chain.doFilter(req, res);
     }

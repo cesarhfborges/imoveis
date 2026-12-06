@@ -110,6 +110,15 @@ Todo campo de digitação precisa abrir o teclado certo no celular. Ao criar ou 
   porque o administrador e o visitante podem trocar cor primária, surface e preset.
 - Traduções globais do PrimeNG ficam em `app.config.ts`.
 
+## Permissões da administração
+
+- O admin logado tem permissões (`AuthService.permissoes()` / `auth.tem('CONFIG_UPDATE')`; `ADMINISTRADOR` vale por
+  todas). O backend confere tudo; no front elas só escondem o que a pessoa não pode usar.
+- Rota nova em `/admin`: `canActivate: [permissaoGuard('X_LIST')]`; item novo no menu admin (`app.menu.ts`) com
+  `se(tem('X_LIST'), …)`; botões de criar/editar/excluir condicionados à permissão da ação.
+- Catálogo exibido na edição do administrador (grupos, rótulos e tooltip de cada permissão):
+  `core/models/permissoes.ts`. Endpoint novo de admin também entra em `core/demo/demo-permissoes.ts`.
+
 ## Acessibilidade
 
 - DEVE passar em todas as verificações do AXE.

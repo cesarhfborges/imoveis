@@ -22,6 +22,7 @@ import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.coreapi.repository.UsuarioRepository;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 
 /** A sessão continua quando a conta está ativa e com o perfil; cai quando foi desativada ou perdeu o perfil. */
 class ContaAtivaFilterTest {
@@ -59,12 +60,33 @@ class ContaAtivaFilterTest {
         assertEquals(401, res.getStatus());
     }
 
-    private void conta(boolean ativa, EnumSet<Perfil> papeis) {
+    @Test
+    void sessaoDeAdminRecebeAsPermissoesAtuaisDoBanco() throws Exception {
+        Usuario u = conta(true, EnumSet.of(Perfil.ADMIN, Perfil.CLIENTE));
+        u.setPermissoes(EnumSet.of(Permissao.CLIENTES_LIST));
+        filtrar(Perfil.ADMIN);
+        assertEquals(EnumSet.of(Permissao.CLIENTES_LIST), Permissoes.doAtual());
+        // tirada a permissão no banco, a próxima requisição já não a tem
+        u.setPermissoes(EnumSet.noneOf(Permissao.class));
+        filtrar(Perfil.ADMIN);
+        assertEquals(EnumSet.noneOf(Permissao.class), Permissoes.doAtual());
+    }
+
+    @Test
+    void sessaoQueNaoEhAdminNaoRecebePermissoes() throws Exception {
+        Usuario u = conta(true, EnumSet.of(Perfil.CORRETOR));
+        u.setPermissoes(EnumSet.of(Permissao.ADMINISTRADOR));
+        filtrar(Perfil.CORRETOR);
+        assertEquals(EnumSet.noneOf(Permissao.class), Permissoes.doAtual());
+    }
+
+    private Usuario conta(boolean ativa, EnumSet<Perfil> papeis) {
         Usuario u = new Usuario();
         u.setId(1L);
         u.setAtivo(ativa);
         u.setPapeis(papeis);
         when(usuarios.findById(1L)).thenReturn(Optional.of(u));
+        return u;
     }
 
     private MockFilterChain filtrar(Perfil perfil) throws Exception {

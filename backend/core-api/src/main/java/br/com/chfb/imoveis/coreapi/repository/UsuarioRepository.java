@@ -1,6 +1,7 @@
 package br.com.chfb.imoveis.coreapi.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import br.com.chfb.imoveis.coreapi.entity.Usuario;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
@@ -23,6 +25,14 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     @Query("select distinct u.id from Usuario u join u.papeis p where p = :papel and u.ativo = true")
     List<Long> idsAtivosPorPapel(@Param("papel") Perfil papel);
+
+    /** Administradores ativos que têm alguma das permissões (ex.: quem recebe os avisos de denúncia). */
+    @Query("select distinct u.id from Usuario u join u.papeis p join u.permissoes pe where p = :papel and u.ativo = true and pe in :permissoes")
+    List<Long> idsAtivosComPermissao(@Param("papel") Perfil papel, @Param("permissoes") Collection<Permissao> permissoes);
+
+    /** Administradores ativos com a permissão (usado para nunca ficar sem nenhum ADMINISTRADOR). */
+    @Query("select count(distinct u) from Usuario u join u.papeis p join u.permissoes pe where p = :papel and u.ativo = true and pe = :permissao")
+    long contarAtivosComPermissao(@Param("papel") Perfil papel, @Param("permissao") Permissao permissao);
 
     /** Anunciantes ativos com o perfil público ligado (diretório /imobiliarias). */
     @Query("select distinct u from Usuario u join u.papeis p where p = :papel and u.ativo = true and u.perfilPublico = true")

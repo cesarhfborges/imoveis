@@ -9,7 +9,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import br.com.chfb.imoveis.coreapi.service.ApiTokenService;
-import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,14 +32,14 @@ public class ApiTokenAuthenticationFilter extends OncePerRequestFilter {
         String header = req.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)) {
             String valor = header.substring(7).trim();
-            Optional<AuthUser> usuario = tokens.autenticar(valor);
+            Optional<ApiTokenService.TokenValido> usuario = tokens.autenticar(valor);
             if (usuario.isEmpty()) {
                 res.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
                 JsonErrorWriter.write(req, res, 401, "Unauthorized", "Token inválido, expirado ou revogado.");
                 return;
             }
             SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-            ctx.setAuthentication(SessionAuthenticator.autenticacao(usuario.get()));
+            ctx.setAuthentication(Permissoes.autenticacao(usuario.get().usuario(), usuario.get().permissoes()));
             SecurityContextHolder.setContext(ctx);
         }
         try {

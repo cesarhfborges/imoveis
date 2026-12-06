@@ -19,6 +19,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { SliderModule } from 'primeng/slider';
 import { MessageService } from 'primeng/api';
 import { AlturaTopo, Configuracao, EXIBICOES_TELEFONE, ExibicaoTelefone, FundoTopo, ICONES_SELO, LAYOUTS_BUSCA, LayoutBusca, PaginaTopo, SeloTopo, TOPOS_PADRAO, TopoPagina, topoDaPagina } from '@/app/core/models/models';
+import { AuthService } from '@/app/core/services/auth.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { ThemeChoice, ThemeService, PresetName } from '@/app/core/services/theme.service';
 import { mensagemErro } from '@/app/core/services/api.service';
@@ -63,19 +64,35 @@ import { Teclado } from '@/app/shared/directives/teclado';
     ],
     template: `
         <app-page-header titulo="Configurações do site" subtitulo="O que for salvo aqui vale para todos os visitantes.">
-            <p-button label="Salvar" icon="pi pi-check" (onClick)="salvar()" [loading]="salvando()" />
+            @if (podeAlterar) {
+                <p-button label="Salvar" icon="pi pi-check" (onClick)="salvar()" [loading]="salvando()" />
+            }
         </app-page-header>
 
         <form [formGroup]="form" (ngSubmit)="salvar()">
             <p-tabs [value]="abaInicial">
                 <p-tablist>
-                    <p-tab value="identidade">Identidade</p-tab>
-                    <p-tab value="seo">SEO</p-tab>
-                    <p-tab value="contato">Contato</p-tab>
-                    <p-tab value="tema">Tema</p-tab>
-                    <p-tab value="topos">Páginas</p-tab>
-                    <p-tab value="regras">Regras</p-tab>
-                    <p-tab value="documentos">Documentos</p-tab>
+                    @if (podeVer) {
+                        <p-tab value="identidade">Identidade</p-tab>
+                    }
+                    @if (podeVer) {
+                        <p-tab value="seo">SEO</p-tab>
+                    }
+                    @if (podeVer) {
+                        <p-tab value="contato">Contato</p-tab>
+                    }
+                    @if (podeVer) {
+                        <p-tab value="tema">Tema</p-tab>
+                    }
+                    @if (podeVer) {
+                        <p-tab value="topos">Páginas</p-tab>
+                    }
+                    @if (podeVer) {
+                        <p-tab value="regras">Regras</p-tab>
+                    }
+                    @if (podeDocumentos) {
+                        <p-tab value="documentos">Documentos</p-tab>
+                    }
                 </p-tablist>
                 <p-tabpanels>
                     <p-tabpanel value="identidade">
@@ -891,7 +908,12 @@ import { Teclado } from '@/app/shared/directives/teclado';
 })
 export class ConfiguracoesPage {
     /** Aba aberta ao entrar (?aba=documentos volta direto para a lista de documentos). */
-    readonly abaInicial = inject(ActivatedRoute).snapshot.queryParamMap.get('aba') ?? 'identidade';
+    private auth = inject(AuthService);
+    /** Permissões: ver/alterar as configurações e ver os documentos (o backend confere de novo). */
+    readonly podeVer = this.auth.tem('CONFIG_INDEX');
+    readonly podeAlterar = this.auth.tem('CONFIG_UPDATE');
+    readonly podeDocumentos = this.auth.tem('DOCUMENTOS_LIST');
+    readonly abaInicial = this.podeVer ? (inject(ActivatedRoute).snapshot.queryParamMap.get('aba') ?? 'identidade') : 'documentos';
     readonly recortes = RECORTES;
     private config = inject(ConfigService);
     private theme = inject(ThemeService);

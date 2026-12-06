@@ -37,7 +37,7 @@ import br.com.chfb.imoveis.coreapi.service.ApiTokenService;
  *     <li><b>/app/**</b> - API do site: cookie de sessão + CSRF + trava de origem (só o front usa);</li>
  *     <li>demais rotas (arquivos estáticos, se o front for servido pelo WAR).</li>
  * </ol>
- * O acesso por perfil segue o prefixo: /app/admin e /api/v1/admin exigem ADMIN,
+ * O acesso por perfil segue o prefixo: /app/admin e /api/v1/admin exigem ADMIN e a @HasPermission do endpoint,
  * /app/corretor e /api/v1/corretor exigem CORRETOR. A consulta pública não exige login.
  */
 @Configuration
@@ -69,10 +69,12 @@ public class SecurityConfig {
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
                 .addFilterBefore(new ApiTokenAuthenticationFilter(tokens), AnonymousAuthenticationFilter.class)
-                .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/corretor/**").hasRole("CORRETOR")
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(a -> {
+                    // administração: perfil ADMIN aqui; a permissão do endpoint é a @HasPermission (PermissaoInterceptor)
+                    a.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
+                    a.requestMatchers("/api/v1/corretor/**").hasRole("CORRETOR");
+                    a.anyRequest().authenticated();
+                })
                 .exceptionHandling(e -> e.authenticationEntryPoint(bearerEntryPoint()).accessDeniedHandler(negado()));
         return http.build();
     }
@@ -98,14 +100,15 @@ public class SecurityConfig {
                         .deleteCookies(SESSION_COOKIE, "JSESSIONID")
                         .invalidateHttpSession(true)
                         .clearAuthentication(true))
-                .authorizeHttpRequests(a -> a
-                        .requestMatchers("/app/public/**", "/app/auth/**").permitAll()
-                        .requestMatchers("/app/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/app/corretor/**").hasRole("CORRETOR")
-                        .requestMatchers("/app/uploads/**").hasAnyRole("CORRETOR", "ADMIN")
-                        // tokens da API aberta: só corretores e administradores (clientes não têm)
-                        .requestMatchers("/app/conta/tokens/**").hasAnyRole("CORRETOR", "ADMIN")
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(a -> {
+                    a.requestMatchers("/app/public/**", "/app/auth/**").permitAll();
+                    a.requestMatchers("/app/admin/**").hasRole("ADMIN"); // + @HasPermission (PermissaoInterceptor)
+                    a.requestMatchers("/app/corretor/**").hasRole("CORRETOR");
+                    a.requestMatchers("/app/uploads/**").hasAnyRole("CORRETOR", "ADMIN");
+                    // tokens da API aberta: só corretores e administradores (clientes não têm)
+                    a.requestMatchers("/app/conta/tokens/**").hasAnyRole("CORRETOR", "ADMIN");
+                    a.anyRequest().authenticated();
+                })
                 .exceptionHandling(e -> e.authenticationEntryPoint(sessaoEntryPoint()).accessDeniedHandler(negado()))
                 .headers(h -> h.frameOptions(f -> f.deny()));
         return http.build();

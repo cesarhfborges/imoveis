@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -40,6 +41,12 @@ import br.com.chfb.imoveis.sharedkernel.port.UsuarioDiretorio;
 import br.com.chfb.imoveis.sharedkernel.port.ContaModeracao;
 import br.com.chfb.imoveis.sharedkernel.security.AuthUser;
 import br.com.chfb.imoveis.sharedkernel.security.Perfil;
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import br.com.chfb.imoveis.coreapi.service.AcessoUsuarios.Acao;
+import br.com.chfb.imoveis.coreapi.repository.PermissaoHistoricoRepository;
+import br.com.chfb.imoveis.coreapi.entity.PermissaoHistorico;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.PermissaoHistoricoDto;
+import br.com.chfb.imoveis.coreapi.dto.ContaDtos.DadosAdicionais;
 import br.com.chfb.imoveis.sharedkernel.util.Digitos;
 import br.com.chfb.imoveis.sharedkernel.util.DocumentoFiscal;
 
@@ -48,10 +55,12 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
+    private final PermissaoHistoricoRepository historico;
 
-    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder) {
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder, PermissaoHistoricoRepository historico) {
         this.usuarios = usuarios;
         this.encoder = encoder;
+        this.historico = historico;
     }
 
     // --------------------------------------------------------- AnuncianteProvider
@@ -77,7 +86,8 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
     @Override
     @Transactional(readOnly = true)
     public List<Long> administradores() {
-        return usuarios.idsAtivosPorPapel(Perfil.ADMIN);
+        // os avisos (todos de moderação) vão para quem cuida das denúncias
+        return usuarios.idsAtivosComPermissao(Perfil.ADMIN, List.of(Permissao.ADMINISTRADOR, Permissao.DENUNCIAS_LIST));
     }
 
     @Override
@@ -279,9 +289,20 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
 
     // ------------------------------------------------------------------ admin
 
-    /** @param tipo quando informado, filtra pelo tipo de conta (e ignora {@code papel}) */
+    /**
+     * @param tipo  quando informado, filtra pelo tipo de conta (e ignora {@code papel})
+     * @param ator  permissões efetivas de quem consulta
+     */
     @Transactional(readOnly = true)
-    public PageResponse<UsuarioDto> buscar(String q, TipoConta tipo, Perfil papel, int page, int size) {
+    public PageResponse<UsuarioDto> buscar(String q, TipoConta tipo, Perfil papel, int page, int size, Set<Permissao> ator) {
+        if (tipo != null) {
+            AcessoUsuarios.exigir(ator, tipo, Acao.LIST);
+        } else {
+            // lista misturada (filtro antigo por papel): precisa poder ver todos os tipos
+            for (TipoConta t : TipoConta.values()) {
+                AcessoUsuarios.exigir(ator, t, Acao.LIST);
+            }
+        }
         String termo = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
         PageRequest pagina = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("nome"));
         Page<Usuario> resultado = tipo == null ? usuarios.buscar(termo, papel, pagina) : porTipo(termo, tipo, pagina);
@@ -301,8 +322,17 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         };
     }
 
+    @Transactional(readOnly = true)
+    public UsuarioDto obterPeloAdmin(Long id, Set<Permissao> ator) {
+        Usuario u = obter(id);
+        AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.LIST);
+        return UsuarioDto.of(u);
+    }
+
+    /** Conta criada aqui nasce sem permissões: quem tem ADMINS_PERMISSIONS concede depois. */
     @Transactional
-    public UsuarioDto criarPeloAdmin(UsuarioAdminForm form) {
+    public UsuarioDto criarPeloAdmin(UsuarioAdminForm form, Set<Permissao> ator) {
+        AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(form.papeis()), Acao.CREATE);
         if (form.senha() == null || form.senha().isBlank()) {
             throw new BusinessException("Informe uma senha inicial");
         }
@@ -317,29 +347,140 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
     }
 
     @Transactional
-    public UsuarioDto atualizarPeloAdmin(Long id, UsuarioAdminForm form, AuthUser admin) {
+    public UsuarioDto atualizarPeloAdmin(Long id, UsuarioAdminForm form, AuthUser admin, Set<Permissao> ator) {
         Usuario u = obter(id);
+        TipoConta atual = AcessoUsuarios.tipoDe(u.getPapeis());
+        TipoConta novo = AcessoUsuarios.tipoDe(form.papeis());
         String email = normalizarEmail(form.email());
+        // cada parte com a sua permissão: dados (UPDATE), senha (PASS) e situação (DISABLE)
+        if (novo != atual || mudaDados(u, form, email)) {
+            AcessoUsuarios.exigir(ator, atual, Acao.UPDATE);
+            if (novo != atual) {
+                AcessoUsuarios.exigir(ator, novo, Acao.UPDATE);
+            }
+        } else {
+            AcessoUsuarios.exigir(ator, atual, Acao.LIST);
+        }
+        boolean trocaSenha = form.senha() != null && !form.senha().isBlank();
+        if (trocaSenha) {
+            AcessoUsuarios.exigir(ator, atual, Acao.PASS);
+        }
+        if (form.ativo() != u.isAtivo()) {
+            AcessoUsuarios.exigir(ator, atual, Acao.DISABLE);
+        }
+        AcessoUsuarios.exigirSobre(ator, u);
+        boolean deixaDeSerAdmin = atual == TipoConta.ADMIN && novo != TipoConta.ADMIN;
+        if (deixaDeSerAdmin) {
+            // tirar o papel de administrador leva junto todas as permissões
+            AcessoUsuarios.exigir(ator, Permissao.ADMINS_PERMISSIONS, "Você não tem permissão para retirar o acesso de um administrador.");
+        }
         usuarios.findByEmailIgnoreCase(email).filter(o -> !o.getId().equals(id)).ifPresent(o -> {
             throw new BusinessException(409, "Já existe uma conta com este e-mail");
         });
         if (id.equals(admin.id()) && (!form.papeis().contains(Perfil.ADMIN) || !form.ativo())) {
             throw new BusinessException("Você não pode remover o próprio acesso de administrador");
         }
+        if (deixaDeSerAdmin || !form.ativo()) {
+            garantirOutroAdministrador(u);
+        }
         aplicarAdmin(u, form, email);
-        if (form.senha() != null && !form.senha().isBlank()) {
+        if (deixaDeSerAdmin && !u.getPermissoes().isEmpty()) {
+            registrarHistorico(u, admin, EnumSet.noneOf(Permissao.class), EnumSet.copyOf(u.getPermissoes()));
+            u.getPermissoes().clear();
+        }
+        if (trocaSenha) {
             u.setSenhaHash(encoder.encode(form.senha()));
         }
         return UsuarioDto.of(u);
     }
 
+    /** O formulário altera algum dado do cadastro (fora senha e situação)? */
+    static boolean mudaDados(Usuario u, UsuarioAdminForm f, String email) {
+        boolean anunciante = f.papeis().contains(Perfil.CORRETOR);
+        boolean basicos = !Objects.equals(f.nome().trim(), u.getNome()) || !Objects.equals(email, u.getEmail())
+                || !Objects.equals(Digitos.somente(f.telefone()), u.getTelefone())
+                || !Objects.equals(vazioNulo(f.creci()), vazioNulo(u.getCreci()))
+                || !Objects.equals(Digitos.somente(f.documento()), u.getDocumento())
+                || anunciante && f.tipoAnunciante() != null && !f.tipoAnunciante().equals(u.getTipoAnunciante());
+        if (basicos || f.adicionais() == null) {
+            return basicos;
+        }
+        DadosAdicionais a = f.adicionais();
+        return !Objects.equals(vazioNulo(a.fotoUrl()), u.getFotoUrl()) || !Objects.equals(vazioNulo(a.cargo()), u.getCargo())
+                || !Objects.equals(Digitos.somente(a.whatsapp()), u.getWhatsapp())
+                || !Objects.equals(vazioNulo(a.emailContato()), u.getEmailContato())
+                || !Objects.equals(vazioNulo(a.sobre()), u.getSobre()) || !Objects.equals(Digitos.somente(a.cep()), u.getCep())
+                || !Objects.equals(vazioNulo(a.logradouro()), u.getLogradouro())
+                || !Objects.equals(vazioNulo(a.numero()), u.getNumero())
+                || !Objects.equals(vazioNulo(a.complemento()), u.getComplemento())
+                || !Objects.equals(vazioNulo(a.bairro()), u.getBairro()) || !Objects.equals(vazioNulo(a.cidade()), u.getCidade())
+                || !Objects.equals(vazioNulo(a.uf()), u.getUf());
+    }
+
+    /** Desativa a conta (os anúncios e o histórico são mantidos). */
     @Transactional
-    public void excluir(Long id, AuthUser admin) {
+    public void excluir(Long id, AuthUser admin, Set<Permissao> ator) {
         if (id.equals(admin.id())) {
             throw new BusinessException("Você não pode excluir a própria conta");
         }
         Usuario u = obter(id);
+        AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.DISABLE);
+        AcessoUsuarios.exigirSobre(ator, u);
+        garantirOutroAdministrador(u);
         u.setAtivo(false);
+    }
+
+    /** Confere a exclusão definitiva (LGPD) antes de o ExclusaoContaService apagar a conta. */
+    @Transactional(readOnly = true)
+    public void conferirExclusaoDefinitiva(Long id, Set<Permissao> ator) {
+        Usuario u = obter(id);
+        AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.DELETE);
+        AcessoUsuarios.exigirSobre(ator, u);
+        garantirOutroAdministrador(u);
+    }
+
+    /** Troca as permissões de um administrador (ver as travas em {@link AcessoUsuarios}). */
+    @Transactional
+    public UsuarioDto atualizarPermissoes(Long id, Set<Permissao> novas, AuthUser admin, Set<Permissao> ator) {
+        Usuario u = obter(id);
+        AcessoUsuarios.Diferenca d = AcessoUsuarios.conferirTroca(ator, admin.id(), u, novas);
+        if (d.vazia()) {
+            return UsuarioDto.of(u);
+        }
+        if (d.saem().contains(Permissao.ADMINISTRADOR) && !d.resultado().contains(Permissao.ADMINISTRADOR)) {
+            garantirOutroAdministrador(u);
+        }
+        registrarHistorico(u, admin, d.entram(), d.saem());
+        u.getPermissoes().clear();
+        u.getPermissoes().addAll(d.resultado());
+        return UsuarioDto.of(u);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PermissaoHistoricoDto> historicoPermissoes(Long id, Set<Permissao> ator) {
+        Usuario u = obter(id);
+        AcessoUsuarios.exigir(ator, AcessoUsuarios.tipoDe(u.getPapeis()), Acao.LIST);
+        return historico.findTop50ByUsuarioIdOrderByCriadoEmDescIdDesc(id).stream().map(PermissaoHistoricoDto::of).toList();
+    }
+
+    /** Nunca deixar o site sem nenhum ADMINISTRADOR ativo (ninguém mais conseguiria conceder permissões). */
+    private void garantirOutroAdministrador(Usuario u) {
+        boolean ehMasterAtivo = u.isAtivo() && u.getPapeis().contains(Perfil.ADMIN)
+                && u.getPermissoes().contains(Permissao.ADMINISTRADOR);
+        if (ehMasterAtivo && usuarios.contarAtivosComPermissao(Perfil.ADMIN, Permissao.ADMINISTRADOR) <= 1) {
+            throw new BusinessException(422,
+                    "Este é o único administrador com acesso total ativo. Dê acesso total a outro administrador antes.");
+        }
+    }
+
+    private void registrarHistorico(Usuario u, AuthUser admin, Set<Permissao> entram, Set<Permissao> saem) {
+        PermissaoHistorico h = new PermissaoHistorico();
+        h.setUsuarioId(u.getId());
+        h.setAlteradoPorId(admin.id());
+        h.setAlteradoPorNome(admin.nome());
+        h.setAdicionadas(entram.isEmpty() ? null : entram.stream().map(Enum::name).collect(Collectors.joining(",")));
+        h.setRemovidas(saem.isEmpty() ? null : saem.stream().map(Enum::name).collect(Collectors.joining(",")));
+        historico.save(h);
     }
 
     private void aplicarAdmin(Usuario u, UsuarioAdminForm f, String email) {
@@ -349,6 +490,24 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
         u.setCreci(f.creci());
         if (f.papeis().contains(Perfil.CORRETOR)) {
             aplicarDocumento(u, f.tipoAnunciante(), f.documento(), false);
+        } else {
+            // cliente e administrador: CPF opcional (em branco apaga)
+            aplicarCpfCliente(u, f.documento());
+        }
+        if (f.adicionais() != null) {
+            DadosAdicionais a = f.adicionais();
+            u.setFotoUrl(vazioNulo(a.fotoUrl()));
+            u.setCargo(vazioNulo(a.cargo()));
+            u.setWhatsapp(vazioNulo(a.whatsapp()));
+            u.setEmailContato(vazioNulo(a.emailContato()));
+            u.setSobre(vazioNulo(a.sobre()));
+            u.setCep(vazioNulo(a.cep()));
+            u.setLogradouro(vazioNulo(a.logradouro()));
+            u.setNumero(vazioNulo(a.numero()));
+            u.setComplemento(vazioNulo(a.complemento()));
+            u.setBairro(vazioNulo(a.bairro()));
+            u.setCidade(vazioNulo(a.cidade()));
+            u.setUf(vazioNulo(a.uf()));
         }
         if (f.ativo() && !u.isAtivo()) {
             // reativar a conta tira o banimento
@@ -363,10 +522,6 @@ public class UsuarioService implements AnuncianteProvider, UsuarioDiretorio, Con
             papeis.remove(Perfil.CLIENTE);
         } else {
             papeis.add(Perfil.CLIENTE);
-            if (!papeis.contains(Perfil.ADMIN)) {
-                // conta de cliente: CPF opcional (em branco apaga)
-                aplicarCpfCliente(u, f.documento());
-            }
         }
         u.getPapeis().clear();
         u.getPapeis().addAll(papeis);

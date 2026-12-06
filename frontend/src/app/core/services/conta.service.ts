@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente } from '@/app/core/models/models';
+import { ApiToken, ApiTokenCriado, ClientePainel, ExclusaoContaStatus, Dashboard, ImovelDetalhe, QuedaPreco, ImovelResumo, PageResponse, PeriodoPainel, Perfil, PerfilForm, TipoConta, Usuario, UsuarioAdminForm, VistoRecente, Permissao, PermissaoHistorico } from '@/app/core/models/models';
 
 /** Dados da própria conta, favoritos e tokens de API. */
 @Injectable({ providedIn: 'root' })
@@ -125,6 +125,15 @@ export class AdminService {
 
     usuario(id: number): Observable<Usuario> {
         return this.api.get(`/app/admin/usuarios/${id}`);
+    }
+
+    /** Substitui as permissões de um administrador (ninguém altera as próprias). */
+    permissoesUsuario(id: number, permissoes: Permissao[]): Observable<Usuario> {
+        return this.api.put(`/app/admin/usuarios/${id}/permissoes`, { permissoes });
+    }
+
+    historicoPermissoes(id: number): Observable<PermissaoHistorico[]> {
+        return this.api.get(`/app/admin/usuarios/${id}/permissoes/historico`);
     }
 
     criarUsuario(form: UsuarioAdminForm): Observable<Usuario> {

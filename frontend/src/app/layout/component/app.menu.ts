@@ -7,7 +7,7 @@ import { AuthService } from '@/app/core/services/auth.service';
 import { ConfigService } from '@/app/core/services/config.service';
 import { ModeracaoService } from '@/app/core/services/moderacao.service';
 import { RealtimeService, canalDoUsuario } from '@/app/core/services/realtime.service';
-import { ContadorPendencias } from '@/app/core/models/models';
+import { ContadorPendencias, Permissao } from '@/app/core/models/models';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs/operators';
 
@@ -65,8 +65,12 @@ export class AppMenu {
     constructor() {
         // selos do menu (denúncias aguardando a moderação / pendências aguardando o anunciante)
         const atualizar = () => {
-            if (this.area === 'admin') this.moderacao.atualizarContadorAdmin();
-            else if (this.auth.perfil() === 'CORRETOR') this.moderacao.atualizarContadorAnunciante();
+            // o selo de denúncias só aparece para quem cuida delas
+            if (this.area === 'admin') {
+                if (this.auth.tem('DENUNCIAS_LIST')) this.moderacao.atualizarContadorAdmin();
+            } else if (this.auth.perfil() === 'CORRETOR') {
+                this.moderacao.atualizarContadorAnunciante();
+            }
         };
         atualizar();
         // em tempo real o backend manda o contador a cada mudança; a consulta fica como reserva
@@ -74,6 +78,7 @@ export class AppMenu {
         const t = setInterval(() => !realtime.conectado() && atualizar(), 60_000);
         inject(DestroyRef).onDestroy(() => clearInterval(t));
         if (this.area === 'admin') {
+            if (!this.auth.tem('DENUNCIAS_LIST')) return;
             realtime
                 .ouvir<ContadorPendencias>('private-admin.moderacao', 'contador')
                 .pipe(takeUntilDestroyed())
@@ -108,51 +113,53 @@ export class AppMenu {
      * dependem de regras do site somem com a regra desligada, e grupos que ficam vazios somem junto.
      */
     model = computed<MenuItem[]>(() => {
-        if (this.area === 'admin') return this.menuAdmin();
-        const grupos = this.auth.perfil() === 'CORRETOR' ? this.menuCorretor() : this.menuCliente();
+        const grupos = this.area === 'admin' ? this.menuAdmin() : this.auth.perfil() === 'CORRETOR' ? this.menuCorretor() : this.menuCliente();
         return grupos.filter((g) => g.items?.length);
     });
 
-    /** Administração: o portal inteiro (anúncios, moderação, pessoas, site) e a conta do próprio administrador. */
+    /** Administração: o portal inteiro, filtrado pelas permissões do administrador (o backend confere de novo). */
     private menuAdmin(): MenuItem[] {
+        const se = (pode: boolean, item: MenuItem): MenuItem[] => (pode ? [item] : []);
+        const tem = (...p: Permissao[]) => this.auth.tem(...p);
+
         return [
             { label: 'Visão geral', items: [{ label: 'Painel', icon: 'pi pi-fw pi-home', routerLink: ['/admin'] }] },
             {
                 label: 'Anúncios',
                 items: [
-                    { label: 'Todos os anúncios', icon: 'pi pi-fw pi-building', routerLink: ['/admin/anuncios'] },
-                    { label: 'Novo anúncio', icon: 'pi pi-fw pi-plus', routerLink: ['/admin/anuncios/novo'] },
+                    ...se(tem('ANUNCIOS_LIST'), { label: 'Todos os anúncios', icon: 'pi pi-fw pi-building', routerLink: ['/admin/anuncios'] }),
+                    ...se(tem('ANUNCIOS_CREATE'), { label: 'Novo anúncio', icon: 'pi pi-fw pi-plus', routerLink: ['/admin/anuncios/novo'] }),
                     // contatos dos anúncios publicados pela própria administração
-                    { label: 'Contatos recebidos', icon: 'pi pi-fw pi-inbox', routerLink: ['/admin/contatos'] }
+                    ...se(tem('CONTATOS_LIST'), { label: 'Contatos recebidos', icon: 'pi pi-fw pi-inbox', routerLink: ['/admin/contatos'] })
                 ]
             },
             {
                 label: 'Moderação',
                 items: [
-                    { label: 'Denúncias', icon: 'pi pi-fw pi-flag', routerLink: ['/admin/denuncias'], badge: AppMenu.selo(this.moderacao.contadorAdmin().aguardandoVoce) },
-                    { label: 'Regras e automações', icon: 'pi pi-fw pi-sliders-h', routerLink: ['/admin/moderacao'] }
+                    ...se(tem('DENUNCIAS_LIST'), { label: 'Denúncias', icon: 'pi pi-fw pi-flag', routerLink: ['/admin/denuncias'], badge: AppMenu.selo(this.moderacao.contadorAdmin().aguardandoVoce) }),
+                    ...se(tem('MODERACAO_INDEX'), { label: 'Regras e automações', icon: 'pi pi-fw pi-sliders-h', routerLink: ['/admin/moderacao'] })
                 ]
             },
             {
                 label: 'Pessoas',
                 items: [
-                    { label: 'Clientes', icon: 'pi pi-fw pi-users', routerLink: ['/admin/usuarios/clientes'] },
-                    { label: 'Corretores e imobiliárias', icon: 'pi pi-fw pi-id-card', routerLink: ['/admin/usuarios/anunciantes'] },
-                    { label: 'Administradores', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/usuarios/administradores'] }
+                    ...se(tem('CLIENTES_LIST'), { label: 'Clientes', icon: 'pi pi-fw pi-users', routerLink: ['/admin/usuarios/clientes'] }),
+                    ...se(tem('ANUNCIANTES_LIST'), { label: 'Corretores e imobiliárias', icon: 'pi pi-fw pi-id-card', routerLink: ['/admin/usuarios/anunciantes'] }),
+                    ...se(tem('ADMINS_LIST'), { label: 'Administradores', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/usuarios/administradores'] })
                 ]
             },
             {
                 label: 'Site e conteúdo',
                 items: [
-                    { label: 'Configurações do site', icon: 'pi pi-fw pi-cog', routerLink: ['/admin/configuracoes'] },
-                    { label: 'Avisos e cookies', icon: 'pi pi-fw pi-megaphone', routerLink: ['/admin/avisos'] }
+                    ...se(tem('CONFIG_INDEX', 'DOCUMENTOS_LIST'), { label: 'Configurações do site', icon: 'pi pi-fw pi-cog', routerLink: ['/admin/configuracoes'] }),
+                    ...se(tem('AVISOS_LIST'), { label: 'Avisos e cookies', icon: 'pi pi-fw pi-megaphone', routerLink: ['/admin/avisos'] })
                 ]
             },
             {
                 label: 'Cadastros de apoio',
                 items: [
-                    { label: 'Financeiras', icon: 'pi pi-fw pi-calculator', routerLink: ['/admin/financeiras'] },
-                    { label: 'Calendário', icon: 'pi pi-fw pi-calendar', routerLink: ['/admin/calendario'] }
+                    ...se(tem('FINANCEIRAS_LIST'), { label: 'Financeiras', icon: 'pi pi-fw pi-calculator', routerLink: ['/admin/financeiras'] }),
+                    ...se(tem('CALENDARIO_INDEX'), { label: 'Calendário', icon: 'pi pi-fw pi-calendar', routerLink: ['/admin/calendario'] })
                 ]
             },
             {

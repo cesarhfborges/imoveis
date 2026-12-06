@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.chfb.imoveis.sharedkernel.security.Permissao;
+import br.com.chfb.imoveis.sharedkernel.security.HasPermission;
 import br.com.chfb.imoveis.listing.dto.ContatoDto;
 import br.com.chfb.imoveis.listing.dto.EtapaContatoForm;
 import br.com.chfb.imoveis.listing.entity.EtapaContato;
@@ -57,34 +59,40 @@ public class AnuncioGestaoController {
         this.painel = painel;
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/imoveis")
     public PageResponse<ImovelResumo> listar(@ModelAttribute ImovelFiltro filtro, @AuthenticationPrincipal AuthUser u) {
         return u.isAdmin() ? imoveis.buscarAdmin(filtro) : imoveis.buscarDoAnunciante(u.id(), filtro);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/imoveis/{id}")
     public ImovelDetalhe detalhe(@PathVariable Long id, @AuthenticationPrincipal AuthUser u) {
         return imoveis.detalheParaEdicao(id, u);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_CREATE })
     @PostMapping("/imoveis")
     @ResponseStatus(HttpStatus.CREATED)
     public ImovelDetalhe criar(@Valid @RequestBody ImovelForm form, @AuthenticationPrincipal AuthUser u) {
         return imoveis.criar(form, u);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_UPDATE })
     @PutMapping("/imoveis/{id}")
     public ImovelDetalhe atualizar(@PathVariable Long id, @Valid @RequestBody ImovelForm form,
             @AuthenticationPrincipal AuthUser u) {
         return imoveis.atualizar(id, form, u);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_STATUS })
     @PatchMapping("/imoveis/{id}/status")
     public ImovelDetalhe status(@PathVariable Long id, @Valid @RequestBody StatusForm form,
             @AuthenticationPrincipal AuthUser u) {
         return imoveis.alterarStatus(id, form, u);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_DELETE })
     @DeleteMapping("/imoveis/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id, @AuthenticationPrincipal AuthUser u) {
@@ -92,23 +100,27 @@ public class AnuncioGestaoController {
     }
 
     /** Relatório de um anúncio (dono ou administrador). {@code dias}: 7, 30 ou 90. */
+    @HasPermission({ Permissao.ANUNCIOS_REPORT })
     @GetMapping("/imoveis/{id}/relatorio")
     public RelatorioAnuncio relatorio(@PathVariable Long id, @RequestParam(defaultValue = "30") int dias,
             @AuthenticationPrincipal AuthUser u) {
         return imoveis.relatorio(id, dias, u);
     }
 
+    @HasPermission({ Permissao.ANUNCIOS_REPORT })
     @GetMapping("/anuncios/estatisticas")
     public EstatisticasAnuncios estatisticas(@AuthenticationPrincipal AuthUser u) {
         return imoveis.estatisticas(u.isAdmin() ? null : u.id(), u.id());
     }
 
     /** Gráficos do painel: corretor vê só os próprios anúncios; administrador vê todos. {@code dias}: 7, 30 ou 90. */
+    @HasPermission({ Permissao.ANUNCIOS_LIST })
     @GetMapping("/anuncios/painel")
     public PainelAnuncios painel(@RequestParam(defaultValue = "30") int dias, @AuthenticationPrincipal AuthUser u) {
         return painel.painel(u.isAdmin() ? null : u.id(), dias);
     }
 
+    @HasPermission({ Permissao.CONTATOS_LIST })
     @GetMapping("/contatos")
     public PageResponse<ContatoDto> contatos(@RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size, @RequestParam(required = false) EtapaContato etapa,
@@ -117,18 +129,21 @@ public class AnuncioGestaoController {
     }
 
     /** Quantos contatos há em cada etapa (para o filtro da página de contatos). */
+    @HasPermission({ Permissao.CONTATOS_LIST })
     @GetMapping("/contatos/etapas")
     public Map<EtapaContato, Long> contatosPorEtapa(@AuthenticationPrincipal AuthUser u) {
         return contatos.contarPorEtapa(u);
     }
 
     /** Muda a etapa e as anotações de um contato recebido. */
+    @HasPermission({ Permissao.CONTATOS_UPDATE })
     @PatchMapping("/contatos/{id}/etapa")
     public ContatoDto mudarEtapa(@PathVariable Long id, @Valid @RequestBody EtapaContatoForm form,
             @AuthenticationPrincipal AuthUser u) {
         return contatos.mudarEtapa(id, form, u);
     }
 
+    @HasPermission({ Permissao.CONTATOS_UPDATE })
     @PatchMapping("/contatos/{id}")
     public ContatoDto marcarLido(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean lido,
             @AuthenticationPrincipal AuthUser u) {
