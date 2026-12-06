@@ -640,6 +640,8 @@ export interface Configuracao {
     etapasContatos: boolean;
     /** Regra: agendamento de visitas pela página do imóvel. */
     agendamentoVisita: boolean;
+    /** Regra: avisos do navegador (Notification API) para as notificações em tempo real. */
+    notificacoesNavegador: boolean;
     /** Layout padrão dos resultados da busca (o visitante pode trocar na própria busca). */
     layoutBusca: LayoutBusca;
     /** Aparência das faixas de topo da home e de /anunciar (nulo = padrão; ver TOPOS_PADRAO). */

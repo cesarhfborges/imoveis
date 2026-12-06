@@ -56,6 +56,8 @@ public record ConfiguracaoDto(
         Boolean etapasContatos,
         /** Agendamento de visitas (nulo mantém o valor atual). */
         Boolean agendamentoVisita,
+        /** Avisos do navegador para as notificações em tempo real (nulo mantém o valor atual). */
+        Boolean notificacoesNavegador,
         /** Layout padrão dos resultados da busca: LISTA ou GRADE (nulo mantém o valor atual). */
         @Pattern(regexp = "LISTA|GRADE") String layoutBusca,
         /** Aparência das faixas de topo da home e de /anunciar (nulo mantém o valor atual). */
@@ -71,7 +73,7 @@ public record ConfiguracaoDto(
                 c.isAbrirAnuncioNovaJanela(), c.getTelefoneAnunciante(), c.isSimulacaoFinanciamento(),
                 c.isAlertaQuedaPreco(), c.isImpressaoAnuncio(), c.isAutoExclusaoConta(), c.getDiasEsperaExclusao(),
                 c.isVistosRecentes(), c.isRelatorioAnuncio(), c.isSitemapSeo(), c.isEtapasContatos(),
-                c.isAgendamentoVisita(), c.getLayoutBusca(), topos);
+                c.isAgendamentoVisita(), c.isNotificacoesNavegador(), c.getLayoutBusca(), topos);
     }
 
     /** Aplica os campos simples; {@code topos} é gravado pelo service (precisa do conversor de JSON). */
@@ -131,6 +133,9 @@ public record ConfiguracaoDto(
         }
         if (agendamentoVisita != null) {
             c.setAgendamentoVisita(agendamentoVisita);
+        }
+        if (notificacoesNavegador != null) {
+            c.setNotificacoesNavegador(notificacoesNavegador);
         }
         if (layoutBusca != null) {
             c.setLayoutBusca(layoutBusca);

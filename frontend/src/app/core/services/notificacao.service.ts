@@ -1,8 +1,10 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Observable, Subject, Subscription, catchError, merge, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { RealtimeService, canalDoUsuario } from './realtime.service';
+import { NotificacaoNavegadorService } from './notificacao-navegador.service';
 import { Notificacao, PageResponse } from '@/app/core/models/models';
 
 /** Sem tempo real: consulta o contador a cada 30 s. */
@@ -16,12 +18,15 @@ const INTERVALO_COM_SOCKET_MS = 5 * 60_000;
  * Em tempo real (canal `private-usuario.{id}`): `notificacao.nova` traz a notificação inteira, que entra no
  * topo da lista sem nova requisição, e `notificacao.contador` mantém o total de não lidas igual em todas as abas.
  * Sem o tempo real, o contador é consultado periodicamente e quando a aba volta a ter foco.
+ * Com o site sem foco, a notificação nova também vira aviso do navegador (ver NotificacaoNavegadorService).
  */
 @Injectable({ providedIn: 'root' })
 export class NotificacaoService {
     private api = inject(ApiService);
     private auth = inject(AuthService);
     private realtime = inject(RealtimeService);
+    private navegador = inject(NotificacaoNavegadorService);
+    private router = inject(Router);
 
     readonly naoLidas = signal(0);
     /** Notificações que acabaram de chegar pelo socket (a lista do sino as coloca no topo). */
@@ -51,6 +56,8 @@ export class NotificacaoService {
                 tap((e) => {
                     this.naoLidas.set(e.naoLidas);
                     this.novas$.next(e.notificacao);
+                    // site sem foco: aviso do sistema; o clique marca como lida e abre o assunto
+                    this.navegador.mostrar(e.notificacao, () => this.abrirPeloAviso(e.notificacao.id));
                 })
             ),
             this.realtime.ouvir<{ naoLidas: number }>(canal, 'notificacao.contador').pipe(tap((e) => this.naoLidas.set(e.naoLidas)))
@@ -104,6 +111,15 @@ export class NotificacaoService {
 
     apagarLidas(): Observable<unknown> {
         return this.api.delete('/app/notificacoes/lidas').pipe(tap(() => this.contadorSemSocket()));
+    }
+
+    private abrirPeloAviso(id: number) {
+        this.abrir(id).subscribe({
+            next: (n) => {
+                if (n.link) void this.router.navigateByUrl(n.link);
+            },
+            error: () => undefined
+        });
     }
 
     /** Com o socket conectado o próprio backend manda o novo total; sem ele, consulta. */

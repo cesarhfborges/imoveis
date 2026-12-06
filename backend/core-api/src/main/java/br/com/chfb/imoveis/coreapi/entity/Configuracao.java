@@ -100,6 +100,9 @@ public class Configuracao extends BaseEntity {
     @Column(name = "agendamento_visita")
     private boolean agendamentoVisita = true;
 
+    @Column(name = "notificacoes_navegador")
+    private boolean notificacoesNavegador = true;
+
     /** Aparência das faixas de topo (home e /anunciar), em JSON no formato de ToposSite; nulo = padrão. */
     @Column(name = "topos", columnDefinition = "text")
     private String topos;
@@ -174,6 +177,8 @@ public class Configuracao extends BaseEntity {
     public void setEtapasContatos(boolean etapasContatos) { this.etapasContatos = etapasContatos; }
     public boolean isAgendamentoVisita() { return agendamentoVisita; }
     public void setAgendamentoVisita(boolean agendamentoVisita) { this.agendamentoVisita = agendamentoVisita; }
+    public boolean isNotificacoesNavegador() { return notificacoesNavegador; }
+    public void setNotificacoesNavegador(boolean notificacoesNavegador) { this.notificacoesNavegador = notificacoesNavegador; }
     public String getTopos() { return topos; }
     public void setTopos(String topos) { this.topos = topos; }
     public String getLayoutBusca() { return layoutBusca; }

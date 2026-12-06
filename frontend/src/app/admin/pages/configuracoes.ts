@@ -943,6 +943,7 @@ export class ConfiguracoesPage {
         sitemapSeo: [true],
         etapasContatos: [true],
         agendamentoVisita: [true],
+        notificacoesNavegador: [true],
         layoutBusca: this.fb.control<LayoutBusca>('LISTA'),
         topos: this.fb.group({ home: this.grupoTopoNovo(TOPOS_PADRAO.home), anunciar: this.grupoTopoNovo(TOPOS_PADRAO.anunciar) }),
         autoExclusaoConta: [true],
@@ -1206,6 +1207,12 @@ export class ConfiguracoesPage {
                     label: 'Remover conta pelo próprio usuário',
                     ligado: 'Clientes, corretores e imobiliárias veem "Remover conta" em Meus dados. A conta e os dados são apagados depois do prazo de espera, e até lá o usuário pode desistir.',
                     desligado: 'O botão some de Meus dados; para sair, o usuário precisa pedir ao suporte. Pedidos já agendados continuam valendo.'
+                },
+                {
+                    campo: 'notificacoesNavegador',
+                    label: 'Avisos do navegador',
+                    ligado: 'Ao abrir o sino pela primeira vez, o navegador pede permissão para avisar. Com a permissão, as notificações em tempo real aparecem como aviso do sistema quando o site não está em foco; um clique abre o assunto.',
+                    desligado: 'O site não pede permissão nem mostra avisos do navegador. As notificações continuam no sino e no aviso dentro da página.'
                 }
             ]
         }
@@ -1298,6 +1305,7 @@ export class ConfiguracoesPage {
             sitemapSeo: c.sitemapSeo ?? true,
             etapasContatos: c.etapasContatos ?? true,
             agendamentoVisita: c.agendamentoVisita ?? true,
+            notificacoesNavegador: c.notificacoesNavegador ?? true,
             layoutBusca: c.layoutBusca ?? 'LISTA',
             autoExclusaoConta: c.autoExclusaoConta ?? true,
             diasEsperaExclusao: c.diasEsperaExclusao ?? 7

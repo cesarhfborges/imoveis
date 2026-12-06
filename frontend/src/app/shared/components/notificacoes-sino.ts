@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { MessageService } from 'primeng/api';
 import { Notificacao } from '@/app/core/models/models';
 import { NotificacaoService } from '@/app/core/services/notificacao.service';
+import { NotificacaoNavegadorService } from '@/app/core/services/notificacao-navegador.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
 
@@ -42,6 +43,17 @@ import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
                         <p-button icon="pi pi-trash" [text]="true" size="small" severity="secondary" ariaLabel="Apagar as notificações lidas" (onClick)="limparLidas()" [disabled]="!temLidas()" />
                     </div>
                 </div>
+                @if (navegador.podePedir()) {
+                    <div class="flex items-center gap-3 mx-1 mb-2 p-2 rounded-md bg-emphasis text-sm">
+                        <i class="pi pi-desktop text-primary" aria-hidden="true"></i>
+                        <span class="flex-1">Receber avisos do navegador quando o site estiver em segundo plano?</span>
+                        <p-button label="Ativar" size="small" (onClick)="ativarNavegador()" />
+                    </div>
+                } @else if (navegador.bloqueado()) {
+                    <p class="mx-1 mt-0 mb-2 text-xs text-muted-color">
+                        <i class="pi pi-ban mr-1" aria-hidden="true"></i>Os avisos do navegador estão bloqueados. Para receber, libere as notificações deste site no cadeado da barra de endereço.
+                    </p>
+                }
                 <div class="flex gap-1 px-1 pb-2" role="group" aria-label="Filtro">
                     <button type="button" class="text-sm px-3 py-1 rounded-full border border-surface" [class.bg-primary]="!soNaoLidas()" [class.text-primary-contrast]="!soNaoLidas()" [attr.aria-pressed]="!soNaoLidas()" (click)="filtrar(false)">
                         Todas
@@ -141,6 +153,7 @@ import { TempoRelativoPipe } from '@/app/core/pipes/formatos';
 })
 export class NotificacoesSino {
     servico = inject(NotificacaoService);
+    navegador = inject(NotificacaoNavegadorService);
     private router = inject(Router);
     private msg = inject(MessageService);
 
@@ -182,6 +195,13 @@ export class NotificacoesSino {
 
     alternar(e: Event) {
         this.painel().toggle(e);
+        // o clique no sino é o gesto que o navegador exige para pedir permissão (só na primeira vez)
+        this.navegador.pedirNaPrimeiraVez();
+    }
+
+    async ativarNavegador() {
+        const p = await this.navegador.pedir();
+        if (p === 'granted') this.msg.add({ severity: 'success', summary: 'Avisos do navegador', detail: 'Pronto! Você vai ser avisado mesmo com o site em segundo plano.' });
     }
 
     aoAbrir() {
