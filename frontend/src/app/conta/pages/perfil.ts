@@ -36,6 +36,7 @@ import { BrasilApiService } from '@/app/core/services/brasil-api.service';
 import { GeocodificacaoService } from '@/app/core/services/geocodificacao.service';
 import { MapaOsm } from '@/app/shared/components/mapa-osm';
 import { iniciaisDe } from '@/app/shared/components/avatar';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 const ANO_ATUAL = new Date().getFullYear();
 const MAX_SOBRE = 2000;
@@ -43,7 +44,7 @@ const MAX_SOBRE = 2000;
 /** Meus dados (qualquer perfil): identificação, contato, atuação profissional (anunciantes), endereço e senha. */
 @Component({
     selector: 'app-perfil-page',
-    imports: [DatePipe, ReactiveFormsModule, InputTextModule, InputMaskModule, InputNumberModule, InputGroupModule, InputGroupAddonModule, SelectModule, TextareaModule, PasswordModule, ButtonModule, TagModule, PageHeader, ImageUpload, TelefoneInput, CheckboxModule, RadioButtonModule, DialogModule, MessageModule, RouterLink, MapaOsm],
+    imports: [Teclado, DatePipe, ReactiveFormsModule, InputTextModule, InputMaskModule, InputNumberModule, InputGroupModule, InputGroupAddonModule, SelectModule, TextareaModule, PasswordModule, ButtonModule, TagModule, PageHeader, ImageUpload, TelefoneInput, CheckboxModule, RadioButtonModule, DialogModule, MessageModule, RouterLink, MapaOsm],
     template: `
         <app-page-header titulo="Meus dados" subtitulo="Como você aparece no portal e como os clientes falam com você" />
 
@@ -156,7 +157,7 @@ const MAX_SOBRE = 2000;
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div class="flex flex-col gap-2 sm:col-span-2">
                                 <label for="pf-nome">{{ imobiliaria() ? 'Nome fantasia (como aparece nos anúncios)' : 'Nome completo' }} <span class="text-red-600" aria-hidden="true">*</span></label>
-                                <input pInputText id="pf-nome" formControlName="nome" autocomplete="name" aria-required="true" [attr.aria-invalid]="invalido('nome')" aria-describedby="pf-nome-erro" />
+                                <input pInputText id="pf-nome" appTeclado="nome" formControlName="nome" autocomplete="name" aria-required="true" [attr.aria-invalid]="invalido('nome')" aria-describedby="pf-nome-erro" />
                                 @if (invalido('nome')) {
                                     <small id="pf-nome-erro" class="text-red-600">Informe o nome.</small>
                                 }
@@ -164,7 +165,7 @@ const MAX_SOBRE = 2000;
                             @if (imobiliaria()) {
                                 <div class="flex flex-col gap-2 sm:col-span-2">
                                     <label for="pf-razao">Razão social</label>
-                                    <input pInputText id="pf-razao" formControlName="razaoSocial" autocomplete="organization" />
+                                    <input pInputText id="pf-razao" appTeclado="nome" formControlName="razaoSocial" autocomplete="organization" />
                                 </div>
                             }
                             <div class="flex flex-col gap-2">
@@ -189,7 +190,7 @@ const MAX_SOBRE = 2000;
                                         [mask]="imobiliaria() ? '99.999.999/9999-99' : '999.999.999-99'"
                                         [unmask]="true"
                                         [autoClear]="false"
-                                        inputmode="numeric"
+                                        appTeclado="numerico"
                                         [fluid]="true"
                                         [invalid]="invalido('documento')"
                                         [placeholder]="imobiliaria() ? '12.345.678/0001-90' : '123.456.789-09'"
@@ -208,7 +209,7 @@ const MAX_SOBRE = 2000;
                                         mask="999.999.999-99"
                                         [unmask]="true"
                                         [autoClear]="false"
-                                        inputmode="numeric"
+                                        appTeclado="numerico"
                                         [fluid]="true"
                                         [invalid]="invalido('documento')"
                                         placeholder="123.456.789-09"
@@ -242,7 +243,7 @@ const MAX_SOBRE = 2000;
                                     <label for="pf-email-contato">E-mail para clientes</label>
                                     <input
                                         pInputText
-                                        id="pf-email-contato"
+                                        id="pf-email-contato" appTeclado="email"
                                         type="email"
                                         formControlName="emailContato"
                                         autocomplete="email"
@@ -265,7 +266,7 @@ const MAX_SOBRE = 2000;
                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
                                 <div class="flex flex-col gap-2 sm:col-span-3">
                                     <label for="pf-creci">CRECI</label>
-                                    <input pInputText id="pf-creci" formControlName="creci" />
+                                    <input pInputText id="pf-creci" appTeclado="codigo" formControlName="creci" />
                                 </div>
                                 <div class="flex flex-col gap-2 sm:col-span-1">
                                     <label for="pf-creci-uf">UF</label>
@@ -280,7 +281,7 @@ const MAX_SOBRE = 2000;
                                 </div>
                                 <div class="flex flex-col gap-2 sm:col-span-6">
                                     <label for="pf-regioes">Regiões de atuação</label>
-                                    <input pInputText id="pf-regioes" formControlName="regioesAtuacao" placeholder="Ex.: Asa Sul, Águas Claras, Lago Sul" aria-describedby="pf-regioes-dica" />
+                                    <input pInputText id="pf-regioes" appTeclado="nome" formControlName="regioesAtuacao" placeholder="Ex.: Asa Sul, Águas Claras, Lago Sul" aria-describedby="pf-regioes-dica" />
                                     <small id="pf-regioes-dica" class="text-muted-color">Separe por vírgula.</small>
                                     @if (regioes().length) {
                                         <ul class="list-none p-0 m-0 flex flex-wrap gap-2" aria-label="Regiões informadas">
@@ -303,7 +304,7 @@ const MAX_SOBRE = 2000;
                                     <label for="pf-site">Site</label>
                                     <p-inputgroup>
                                         <p-inputgroup-addon><i class="pi pi-globe" aria-hidden="true"></i></p-inputgroup-addon>
-                                        <input pInputText id="pf-site" type="url" formControlName="site" placeholder="https://www.seusite.com.br" [attr.aria-invalid]="invalido('site')" aria-describedby="pf-site-erro" />
+                                        <input pInputText id="pf-site" appTeclado="url" type="url" formControlName="site" placeholder="https://www.seusite.com.br" [attr.aria-invalid]="invalido('site')" aria-describedby="pf-site-erro" />
                                     </p-inputgroup>
                                     @if (invalido('site')) {
                                         <small id="pf-site-erro" class="text-red-600">Comece com http:// ou https://</small>
@@ -313,14 +314,14 @@ const MAX_SOBRE = 2000;
                                     <label for="pf-insta">Instagram</label>
                                     <p-inputgroup>
                                         <p-inputgroup-addon>&#64;</p-inputgroup-addon>
-                                        <input pInputText id="pf-insta" formControlName="instagram" placeholder="seuusuario" />
+                                        <input pInputText id="pf-insta" appTeclado="codigo" formControlName="instagram" placeholder="seuusuario" />
                                     </p-inputgroup>
                                 </div>
                                 <div class="flex flex-col gap-2">
                                     <label for="pf-face">Facebook</label>
                                     <p-inputgroup>
                                         <p-inputgroup-addon><i class="pi pi-facebook" aria-hidden="true"></i></p-inputgroup-addon>
-                                        <input pInputText id="pf-face" formControlName="facebook" placeholder="facebook.com/suapagina" />
+                                        <input pInputText id="pf-face" appTeclado="url" formControlName="facebook" placeholder="facebook.com/suapagina" />
                                     </p-inputgroup>
                                 </div>
                             </div>
@@ -334,7 +335,7 @@ const MAX_SOBRE = 2000;
                             <div class="flex flex-col gap-2 sm:col-span-2">
                                 <label for="pf-cep">CEP</label>
                                 <p-inputgroup>
-                                    <p-inputmask inputId="pf-cep" formControlName="cep" mask="99.999-999" [unmask]="true" [autoClear]="false" placeholder="00.000-000" autocomplete="postal-code" inputmode="numeric" (keydown.enter)="$event.preventDefault(); buscarCep()" />
+                                    <p-inputmask inputId="pf-cep" formControlName="cep" mask="99.999-999" [unmask]="true" [autoClear]="false" placeholder="00.000-000" autocomplete="postal-code" appTeclado="numerico" (keydown.enter)="$event.preventDefault(); buscarCep()" />
                                     <p-inputgroup-addon>
                                         <p-button type="button" icon="pi pi-search" severity="secondary" ariaLabel="Buscar endereço pelo CEP" [loading]="buscandoCep()" (onClick)="buscarCep()" />
                                     </p-inputgroup-addon>
@@ -342,7 +343,7 @@ const MAX_SOBRE = 2000;
                             </div>
                             <div class="flex flex-col gap-2 sm:col-span-4">
                                 <label for="pf-logr">Logradouro</label>
-                                <input pInputText id="pf-logr" formControlName="logradouro" autocomplete="address-line1" placeholder="Rua, quadra, conjunto…" />
+                                <input pInputText id="pf-logr" appTeclado="nome" formControlName="logradouro" autocomplete="address-line1" placeholder="Rua, quadra, conjunto…" />
                             </div>
                             <div class="flex flex-col gap-2 sm:col-span-2">
                                 <label for="pf-num">Número</label>
@@ -354,11 +355,11 @@ const MAX_SOBRE = 2000;
                             </div>
                             <div class="flex flex-col gap-2 sm:col-span-2">
                                 <label for="pf-bairro">Bairro</label>
-                                <input pInputText id="pf-bairro" formControlName="bairro" />
+                                <input pInputText id="pf-bairro" appTeclado="nome" formControlName="bairro" />
                             </div>
                             <div class="flex flex-col gap-2 sm:col-span-3">
                                 <label for="pf-cidade">Cidade</label>
-                                <input pInputText id="pf-cidade" formControlName="cidade" autocomplete="address-level2" />
+                                <input pInputText id="pf-cidade" appTeclado="nome" formControlName="cidade" autocomplete="address-level2" />
                             </div>
                             <div class="flex flex-col gap-2 sm:col-span-1">
                                 <label for="pf-uf">UF</label>
@@ -437,11 +438,11 @@ const MAX_SOBRE = 2000;
             <form class="flex flex-col gap-4" [formGroup]="senha" (ngSubmit)="trocarSenha()" novalidate>
                 <div class="flex flex-col gap-2">
                     <label for="pf-atual">Senha atual</label>
-                    <p-password inputId="pf-atual" formControlName="atual" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="current-password" />
+                    <p-password inputId="pf-atual" appTeclado="senha" formControlName="atual" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="current-password" />
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="pf-nova">Nova senha (mínimo 8 caracteres)</label>
-                    <p-password inputId="pf-nova" formControlName="nova" [toggleMask]="true" [fluid]="true" autocomplete="new-password" />
+                    <p-password inputId="pf-nova" appTeclado="senha" formControlName="nova" [toggleMask]="true" [fluid]="true" autocomplete="new-password" />
                 </div>
                 <div class="flex justify-end gap-2 mt-2">
                     <p-button label="Cancelar" severity="secondary" [text]="true" (onClick)="fecharSenha()" />
@@ -473,7 +474,7 @@ const MAX_SOBRE = 2000;
                     <p class="m-0 text-sm text-muted-color">Até lá você continua usando o site normalmente e pode desistir aqui mesmo, em Meus dados › Conta e segurança.</p>
                     <div class="flex flex-col gap-2">
                         <label for="pf-exc-senha">Para confirmar, digite sua senha</label>
-                        <p-password inputId="pf-exc-senha" [formControl]="senhaExclusao" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="current-password" />
+                        <p-password inputId="pf-exc-senha" appTeclado="senha" [formControl]="senhaExclusao" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="current-password" />
                     </div>
                 </form>
                 }

@@ -24,6 +24,7 @@ import { mensagemErro } from '@/app/core/services/api.service';
 import { EditorDocumento } from '@/app/shared/components/editor-documento';
 import { DocumentoConteudo } from '@/app/shared/components/documento-conteudo';
 import { textoDoHtml } from '@/app/shared/components/editor-texto';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 function slugDe(texto: string): string {
     return texto
@@ -38,7 +39,7 @@ function slugDe(texto: string): string {
 /** Cadastro/edição de um documento do site (Configurações › Documentos). */
 @Component({
     selector: 'app-documento-edicao-page',
-    imports: [
+    imports: [Teclado, 
         DatePipe,
         ReactiveFormsModule,
         RouterLink,
@@ -111,7 +112,7 @@ function slugDe(texto: string): string {
                                 <label for="doc-slug" class="font-medium">Endereço no site *</label>
                                 <p-inputgroup>
                                     <p-inputgroup-addon>{{ origem }}/documentos/</p-inputgroup-addon>
-                                    <input pInputText id="doc-slug" formControlName="slug" maxlength="80" (input)="slugEditado = true" [attr.aria-invalid]="invalido('slug')" aria-describedby="doc-slug-dica" />
+                                    <input pInputText id="doc-slug" appTeclado="codigo" formControlName="slug" maxlength="80" (input)="slugEditado = true" [attr.aria-invalid]="invalido('slug')" aria-describedby="doc-slug-dica" />
                                 </p-inputgroup>
                                 <small id="doc-slug-dica" [class]="invalido('slug') ? 'text-red-600 dark:text-red-400' : 'text-muted-color'">Letras minúsculas, números e hífens. Mudar o endereço quebra links já compartilhados.</small>
                             </div>

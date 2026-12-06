@@ -22,6 +22,7 @@ import { PageHeader } from '@/app/shared/components/page-header';
 import { EditorTexto, htmlVazio } from '@/app/shared/components/editor-texto';
 import { AvisoView } from '@/app/shared/components/aviso-view';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 const ICONES = [
     'pi-info-circle',
@@ -92,7 +93,7 @@ function novo(): AvisoForm {
 /** Avisos do site: cookies, comunicados, convites (ex.: ler o FAQ). Cada edição do conteúdo pede um novo aceite. */
 @Component({
     selector: 'app-avisos-page',
-    imports: [
+    imports: [Teclado, 
         DatePipe,
         FormsModule,
         ButtonModule,
@@ -272,7 +273,7 @@ function novo(): AvisoForm {
                             @if (f.acaoAceite === 'LINK' && f.textoAceite) {
                                 <div class="flex flex-col gap-2">
                                     <label for="av-link">Endereço</label>
-                                    <input pInputText id="av-link" [(ngModel)]="f.linkAceite" maxlength="500" placeholder="/faq ou https://..." />
+                                    <input pInputText id="av-link" appTeclado="url" [(ngModel)]="f.linkAceite" maxlength="500" placeholder="/faq ou https://..." />
                                 </div>
                                 <label class="flex items-center gap-2 cursor-pointer sm:mt-8">
                                     <p-checkbox [(ngModel)]="f.novaAba" [binary]="true" inputId="av-aba" />
@@ -285,7 +286,7 @@ function novo(): AvisoForm {
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="av-ulink">Endereço do link</label>
-                                <input pInputText id="av-ulink" [(ngModel)]="f.urlLink" maxlength="500" placeholder="/privacidade ou https://..." />
+                                <input pInputText id="av-ulink" appTeclado="url" [(ngModel)]="f.urlLink" maxlength="500" placeholder="/privacidade ou https://..." />
                             </div>
                         </div>
                         @if (!f.textoAceite && !f.dispensavel) {

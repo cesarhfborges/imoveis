@@ -12,6 +12,7 @@ import { slug } from '@/app/core/pipes/formatos';
 import { MapaOsm, PontoMapa } from '@/app/shared/components/mapa-osm';
 import { AnuncianteFoto } from '@/app/shared/components/anunciante-foto';
 import { EmptyState } from '@/app/shared/components/empty-state';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /** Sem a localização da pessoa, o mapa abre em Taguatinga Sul. */
 const TAGUATINGA_SUL: [number, number] = [-15.8445, -48.0565];
@@ -35,7 +36,7 @@ function normalizar(s: string | null | undefined): string {
  */
 @Component({
     selector: 'app-anunciantes-page',
-    imports: [FormsModule, RouterLink, SelectButtonModule, SelectModule, AutoCompleteModule, SkeletonModule, MapaOsm, AnuncianteFoto, EmptyState],
+    imports: [Teclado, FormsModule, RouterLink, SelectButtonModule, SelectModule, AutoCompleteModule, SkeletonModule, MapaOsm, AnuncianteFoto, EmptyState],
     template: `
         <div class="site-container py-4">
             <header class="diretorio__topo">
@@ -60,7 +61,7 @@ function normalizar(s: string | null | undefined): string {
             <div class="diretorio__busca" role="search">
                 <label for="dir-busca" class="sr-only">Buscar imobiliária ou corretor pelo nome</label>
                 <p-autocomplete
-                    inputId="dir-busca"
+                    inputId="dir-busca" appTeclado="busca"
                     [ngModel]="busca()"
                     (ngModelChange)="mudarBusca($event)"
                     [suggestions]="sugestoes()"

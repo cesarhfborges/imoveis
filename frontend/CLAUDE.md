@@ -72,6 +72,34 @@ src/
 - `async` pipe para observables (ou `toSignal`).
 - Não presuma globais como `new Date()` disponíveis no template.
 
+### Formulários e teclado do celular (regra: todo campo novo)
+
+Todo campo de digitação precisa abrir o teclado certo no celular. Ao criar ou alterar um form:
+
+- Marque o tipo do campo com a diretiva `appTeclado` (`shared/directives/teclado.ts`), inclusive em componentes do
+  PrimeNG (`p-inputmask`, `p-password`, `p-autocomplete`): ela põe os atributos no `<input>` de dentro. **Não** escreva
+  `inputmode` direto num componente do PrimeNG — ele não repassa e o atributo fica sem efeito.
+
+  | Campo | Marcação |
+  |---|---|
+  | CPF, CNPJ, CEP, horário, código numérico (com máscara) | `appTeclado="numerico"` (nunca `type="number"` com máscara) |
+  | telefone / WhatsApp | `app-telefone-input` (já usa `type="tel"`) |
+  | e-mail | `type="email"` + `appTeclado="email"` + `autocomplete` (`email`, ou `username` no login) |
+  | site, link, rede social em URL | `type="url"` (se só aceitar URL absoluta) + `appTeclado="url"` |
+  | busca/filtro | `appTeclado="busca"` (Enter vira "Buscar") |
+  | nome de pessoa/empresa, rua, bairro, cidade | `appTeclado="nome"` + `autocomplete` (`name`, `organization`, `address-line1`, `address-level2`…) |
+  | CRECI, slug, @usuário, cor hexadecimal | `appTeclado="codigo"` |
+  | senha | `p-password` com `appTeclado="senha"` + `autocomplete` (`current-password` / `new-password`) |
+  | valores e quantidades | `p-inputnumber` (já abre o teclado numérico) |
+  | texto livre / textarea | nada (o padrão do teclado já serve) |
+
+- A tecla Enter ("Próximo" / "Ir") é automática: o `TecladoMobileService` (iniciado em `app.config.ts`) põe
+  `enterkeyhint="next"` em cada campo que tem outro depois dele no mesmo `<form>` (ou diálogo) e `"go"` no último; em
+  tela de toque o Enter leva ao próximo campo. Para isso, mantenha os campos dentro de um `<form>` com o botão de envio
+  `type="submit"`. Só escreva `enterkeyhint` à mão para mudar o padrão (ex.: `"send"` num chat) — o serviço respeita.
+- Formulário em que o admin preenche dados **de outra pessoa** (ex.: usuários): `autocomplete="off"` nos campos de
+  nome/e-mail, para o navegador não preencher com os dados do próprio admin.
+
 ## PrimeNG 21
 
 - Use o MCP `primeng` (`get_component`, `get_example`, `validate_usage`) antes de usar um componente que ainda não

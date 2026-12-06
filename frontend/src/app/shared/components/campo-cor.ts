@@ -1,6 +1,7 @@
 import { Component, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -11,7 +12,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
  */
 @Component({
     selector: 'app-campo-cor',
-    imports: [InputTextModule],
+    imports: [Teclado, InputTextModule],
     providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => CampoCor), multi: true }],
     template: `
         <div class="flex items-center gap-2">
@@ -27,7 +28,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
             <input
                 pInputText
                 [id]="inputId()"
-                class="w-28 font-mono uppercase"
+                class="w-28 font-mono uppercase" appTeclado="codigo"
                 maxlength="7"
                 spellcheck="false"
                 autocomplete="off"

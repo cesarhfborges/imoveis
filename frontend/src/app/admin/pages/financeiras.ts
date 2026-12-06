@@ -18,11 +18,12 @@ import { ConfigService } from '@/app/core/services/config.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { PageHeader } from '@/app/shared/components/page-header';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /** Cadastro das financeiras (bancos) e das regras usadas na simulação de financiamento dos anúncios. */
 @Component({
     selector: 'app-financeiras-page',
-    imports: [
+    imports: [Teclado, 
         CurrencyPipe,
         DecimalPipe,
         ReactiveFormsModule,
@@ -99,7 +100,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                     <legend class="font-semibold mb-2">Identificação</legend>
                     <div class="flex flex-col gap-2">
                         <label for="fin-nome">Nome *</label>
-                        <input pInputText id="fin-nome" formControlName="nome" maxlength="80" placeholder="Ex.: Banco do Brasil" [attr.aria-invalid]="form.controls.nome.invalid && form.controls.nome.touched" />
+                        <input pInputText id="fin-nome" appTeclado="nome" formControlName="nome" maxlength="80" placeholder="Ex.: Banco do Brasil" [attr.aria-invalid]="form.controls.nome.invalid && form.controls.nome.touched" />
                     </div>
                     <div class="flex items-center gap-3 md:pt-7">
                         <p-toggleswitch formControlName="ativo" inputId="fin-ativo" />

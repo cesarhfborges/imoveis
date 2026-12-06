@@ -8,11 +8,12 @@ import { ImovelService } from '@/app/core/services/imovel.service';
 import { AuthService } from '@/app/core/services/auth.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /** "Contate o anunciante": envia a mensagem (lead) para o corretor do imóvel. */
 @Component({
     selector: 'app-contato-form',
-    imports: [ReactiveFormsModule, InputTextModule, TextareaModule, ButtonModule, MessageModule, TelefoneInput],
+    imports: [Teclado, ReactiveFormsModule, InputTextModule, TextareaModule, ButtonModule, MessageModule, TelefoneInput],
     template: `
         @if (enviado()) {
             <p-message severity="success" text="Mensagem enviada! O anunciante vai responder pelo seu e-mail ou telefone." />
@@ -20,9 +21,9 @@ import { TelefoneInput } from '@/app/shared/components/telefone-input';
         } @else {
             <form [formGroup]="form" class="flex flex-col gap-2" (ngSubmit)="enviar()" novalidate>
                 <label class="sr-only" for="ct-nome">Nome</label>
-                <input pInputText id="ct-nome" formControlName="nome" placeholder="Nome" autocomplete="name" />
+                <input pInputText id="ct-nome" appTeclado="nome" formControlName="nome" placeholder="Nome" autocomplete="name" />
                 <label class="sr-only" for="ct-email">E-mail</label>
-                <input pInputText id="ct-email" type="email" formControlName="email" placeholder="E-mail" autocomplete="email" />
+                <input pInputText id="ct-email" appTeclado="email" type="email" formControlName="email" placeholder="E-mail" autocomplete="email" />
                 <label class="sr-only" for="ct-tel">Celular</label>
                 <app-telefone-input inputId="ct-tel" formControlName="telefone" placeholder="Celular" />
                 <label class="sr-only" for="ct-msg">Mensagem</label>

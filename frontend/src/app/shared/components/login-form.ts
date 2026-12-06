@@ -11,6 +11,7 @@ import { mensagemErro } from '@/app/core/services/api.service';
 import { Perfil, Sessao } from '@/app/core/models/models';
 import { DemoModeService } from '@/app/core/interceptors/demo.interceptor';
 import { environment } from '@/environments/environment';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 interface ContaDemo {
     rotulo: string;
@@ -27,7 +28,7 @@ interface ContaDemo {
  */
 @Component({
     selector: 'app-login-form',
-    imports: [ReactiveFormsModule, InputTextModule, PasswordModule, ButtonModule, SelectButtonModule, MessageModule],
+    imports: [Teclado, ReactiveFormsModule, InputTextModule, PasswordModule, ButtonModule, SelectButtonModule, MessageModule],
     template: `
         <form [formGroup]="form" (ngSubmit)="entrar()" class="flex flex-col gap-5" novalidate>
             @if (area() === 'conta') {
@@ -45,7 +46,7 @@ interface ContaDemo {
                 <label for="lg-email" class="font-medium">E-mail</label>
                 <input
                     pInputText
-                    id="lg-email"
+                    id="lg-email" appTeclado="email"
                     type="email"
                     formControlName="email"
                     autocomplete="username"
@@ -61,7 +62,7 @@ interface ContaDemo {
             <div class="flex flex-col gap-2">
                 <label for="lg-senha" class="font-medium">Senha</label>
                 <p-password
-                    inputId="lg-senha"
+                    inputId="lg-senha" appTeclado="senha"
                     formControlName="senha"
                     [feedback]="false"
                     [toggleMask]="true"

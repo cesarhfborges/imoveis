@@ -26,6 +26,7 @@ import { ConfigService } from '@/app/core/services/config.service';
 import { ImageUpload } from './image-upload';
 import { MapaOsm } from './mapa-osm';
 import { ImovelFoto } from './imovel-foto';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 type FotoGrupo = FormGroup<{ url: FormControl<string>; origem: FormControl<OrigemFoto> }>;
 
@@ -39,7 +40,7 @@ const SUGESTOES = ['Área de serviço', 'Armários embutidos', 'Piscina', 'Varan
 /** Formulário do anúncio, usado pelo corretor e pelo administrador. */
 @Component({
     selector: 'app-imovel-form',
-    imports: [
+    imports: [Teclado, 
         ReactiveFormsModule,
         MultiSelectModule,
         ProgressBarModule,
@@ -114,7 +115,7 @@ const SUGESTOES = ['Área de serviço', 'Armários embutidos', 'Piscina', 'Varan
                                         [autoClear]="false"
                                         placeholder="00.000-000"
                                         autocomplete="postal-code"
-                                        inputmode="numeric"
+                                        appTeclado="numerico"
                                         (keydown.enter)="$event.preventDefault(); buscarCep()"
                                     />
                                     <p-inputgroup-addon>
@@ -124,7 +125,7 @@ const SUGESTOES = ['Área de serviço', 'Armários embutidos', 'Piscina', 'Varan
                             </div>
                             <div class="flex flex-col gap-2 col-span-2 md:col-span-7">
                                 <label for="im-end" class="font-medium">Logradouro</label>
-                                <input pInputText id="im-end" formControlName="endereco" maxlength="200" placeholder="Rua, quadra, conjunto..." autocomplete="address-line1" />
+                                <input pInputText id="im-end" appTeclado="nome" formControlName="endereco" maxlength="200" placeholder="Rua, quadra, conjunto..." autocomplete="address-line1" />
                             </div>
                             <div class="flex flex-col gap-2 col-span-2 md:col-span-2">
                                 <label for="im-num" class="font-medium">Número</label>
@@ -132,11 +133,11 @@ const SUGESTOES = ['Área de serviço', 'Armários embutidos', 'Piscina', 'Varan
                             </div>
                             <div class="flex flex-col gap-2 col-span-2 md:col-span-5">
                                 <label for="im-bairro" class="font-medium">Bairro *</label>
-                                <input pInputText id="im-bairro" formControlName="bairro" />
+                                <input pInputText id="im-bairro" appTeclado="nome" formControlName="bairro" />
                             </div>
                             <div class="flex flex-col gap-2 md:col-span-5">
                                 <label for="im-cidade" class="font-medium">Cidade *</label>
-                                <input pInputText id="im-cidade" formControlName="cidade" autocomplete="address-level2" />
+                                <input pInputText id="im-cidade" appTeclado="nome" formControlName="cidade" autocomplete="address-level2" />
                             </div>
                             <div class="flex flex-col gap-2 md:col-span-2">
                                 <label for="im-uf" class="font-medium">UF *</label>
@@ -337,11 +338,11 @@ const SUGESTOES = ['Área de serviço', 'Armários embutidos', 'Piscina', 'Varan
                                 </div>
                                 <div class="flex flex-col gap-2 min-w-0">
                                     <label for="im-checkin" class="font-medium">Check-in a partir de</label>
-                                    <p-inputmask inputId="im-checkin" formControlName="horarioCheckin" mask="99:99" placeholder="14:00" [autoClear]="false" inputmode="numeric" [fluid]="true" />
+                                    <p-inputmask inputId="im-checkin" formControlName="horarioCheckin" mask="99:99" placeholder="14:00" [autoClear]="false" appTeclado="numerico" [fluid]="true" />
                                 </div>
                                 <div class="flex flex-col gap-2 min-w-0">
                                     <label for="im-checkout" class="font-medium">Check-out até</label>
-                                    <p-inputmask inputId="im-checkout" formControlName="horarioCheckout" mask="99:99" placeholder="11:00" [autoClear]="false" inputmode="numeric" [fluid]="true" />
+                                    <p-inputmask inputId="im-checkout" formControlName="horarioCheckout" mask="99:99" placeholder="11:00" [autoClear]="false" appTeclado="numerico" [fluid]="true" />
                                 </div>
                             </div>
                         }

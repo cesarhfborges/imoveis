@@ -11,6 +11,7 @@ import { demoInterceptor } from '@/app/core/interceptors/demo.interceptor';
 import { ConfigService } from '@/app/core/services/config.service';
 import { AuthService } from '@/app/core/services/auth.service';
 import { ContaService } from '@/app/core/services/conta.service';
+import { TecladoMobileService } from '@/app/core/services/teclado-mobile.service';
 
 registerLocaleData(localePt);
 
@@ -19,6 +20,8 @@ async function iniciar() {
     const config = inject(ConfigService);
     const auth = inject(AuthService);
     const conta = inject(ContaService);
+    // tecla Enter "Próximo"/"Ir" do teclado do celular em todos os formulários
+    inject(TecladoMobileService).iniciar();
     await config.carregar();
     await auth.carregar();
     conta.carregarFavoritos();

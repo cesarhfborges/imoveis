@@ -31,11 +31,12 @@ import { AppLogo } from '@/app/shared/components/app-logo';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
 import { TopoFaixa } from '@/app/shared/components/topo-faixa';
 import { CampoCor } from '@/app/shared/components/campo-cor';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /** Configuração global do site: identidade (nome, logos, favicon), SEO, contato, tema, topos das páginas e regras. */
 @Component({
     selector: 'app-configuracoes-page',
-    imports: [
+    imports: [Teclado, 
         ReactiveFormsModule,
         FormsModule,
         SelectButtonModule,
@@ -352,7 +353,7 @@ import { CampoCor } from '@/app/shared/components/campo-cor';
                                             <label for="cf-emailContato" class="font-medium flex items-center gap-2"><i class="pi pi-envelope text-muted-color text-sm" aria-hidden="true"></i> E-mail</label>
                                             <input
                                                 pInputText
-                                                id="cf-emailContato"
+                                                id="cf-emailContato" appTeclado="email"
                                                 type="email"
                                                 formControlName="emailContato"
                                                 maxlength="160"
@@ -383,7 +384,7 @@ import { CampoCor } from '@/app/shared/components/campo-cor';
                                             <div class="flex gap-2">
                                                 <input
                                                     pInputText
-                                                    [id]="'cf-' + r.campo"
+                                                    [id]="'cf-' + r.campo" appTeclado="url"
                                                     type="url"
                                                     [formControlName]="r.campo"
                                                     maxlength="200"

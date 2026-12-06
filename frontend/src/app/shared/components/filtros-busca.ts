@@ -8,6 +8,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { Finalidade, ImovelFiltro, OpcoesBusca, TIPOS, TipoImovel } from '@/app/core/models/models';
 import { ImovelService } from '@/app/core/services/imovel.service';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 let instancias = 0;
 
@@ -20,7 +21,7 @@ export type AbaBusca = 'VENDA' | 'ALUGUEL' | 'NOVO' | 'TEMPORADA';
  */
 @Component({
     selector: 'app-filtros-busca',
-    imports: [ReactiveFormsModule, SelectModule, InputNumberModule, InputTextModule, ButtonModule, IconFieldModule, InputIconModule],
+    imports: [Teclado, ReactiveFormsModule, SelectModule, InputNumberModule, InputTextModule, ButtonModule, IconFieldModule, InputIconModule],
     template: `
         <form class="filtros" [class.filtros--hero]="variante() === 'hero'" [formGroup]="form" (ngSubmit)="enviar()" role="search" aria-label="Buscar imóveis">
             <div class="filtros__abas" role="tablist" aria-label="Finalidade">
@@ -59,7 +60,7 @@ export type AbaBusca = 'VENDA' | 'ALUGUEL' | 'NOVO' | 'TEMPORADA';
                     <label [for]="id('texto')">Endereço, bairro ou código</label>
                     <p-iconfield>
                         <p-inputicon class="pi pi-search" />
-                        <input pInputText type="text" [id]="id('texto')" formControlName="q" placeholder="Ex.: SQN 303 ou IM-000012" class="w-full" />
+                        <input pInputText type="text" [id]="id('texto')" appTeclado="busca" formControlName="q" placeholder="Ex.: SQN 303 ou IM-000012" class="w-full" />
                     </p-iconfield>
                 </div>
             </div>

@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { UploadService } from '@/app/core/services/conta.service';
 import { mensagemErro } from '@/app/core/services/api.service';
 import { ImageEditor, RecorteImagem } from './image-editor';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 let seq = 0;
 
@@ -54,7 +55,7 @@ const EXTENSOES: Record<string, string> = {
  */
 @Component({
     selector: 'app-image-upload',
-    imports: [InputTextModule, ButtonModule, ImageEditor],
+    imports: [Teclado, InputTextModule, ButtonModule, ImageEditor],
     template: `
         @if (!multiplo()) {
             <div class="foto-campo" [class]="'foto-campo foto-campo--' + formato()" [class.foto-campo--vertical]="vertical()">
@@ -114,7 +115,7 @@ const EXTENSOES: Record<string, string> = {
                             @if (mostrarUrl()) {
                                 <div class="flex gap-2" [id]="id + '-url'">
                                     <label [for]="id" class="sr-only">Endereço da imagem ({{ rotulo() }})</label>
-                                    <input #campoUrlUm pInputText [id]="id" type="url" class="flex-1 min-w-0 p-inputtext-sm" placeholder="https://..." [value]="url() ?? ''" (keydown.enter)="$event.preventDefault(); usarUrl(campoUrlUm)" />
+                                    <input #campoUrlUm pInputText appTeclado="url" [id]="id" type="url" class="flex-1 min-w-0 p-inputtext-sm" placeholder="https://..." [value]="url() ?? ''" (keydown.enter)="$event.preventDefault(); usarUrl(campoUrlUm)" />
                                     <p-button label="Usar" size="small" (onClick)="usarUrl(campoUrlUm)" />
                                 </div>
                             }
@@ -174,7 +175,7 @@ const EXTENSOES: Record<string, string> = {
                 <div class="upload-multi__url">
                     <label [for]="id" class="text-sm text-muted-color">Ou cole o endereço de uma imagem</label>
                     <div class="flex gap-2">
-                        <input #campoUrl pInputText [id]="id" type="url" class="flex-1 min-w-0" placeholder="https://..." (keydown.enter)="$event.preventDefault(); adicionarUrl(campoUrl)" [disabled]="lotado()" />
+                        <input #campoUrl pInputText appTeclado="url" [id]="id" type="url" class="flex-1 min-w-0" placeholder="https://..." (keydown.enter)="$event.preventDefault(); adicionarUrl(campoUrl)" [disabled]="lotado()" />
                         <p-button label="Adicionar" [outlined]="true" (onClick)="adicionarUrl(campoUrl)" [disabled]="lotado()" />
                     </div>
                 </div>

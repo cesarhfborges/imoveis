@@ -28,11 +28,12 @@ import { mensagemErro } from '@/app/core/services/api.service';
 import { PageHeader } from '@/app/shared/components/page-header';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /** Usuários e permissões: papéis (cliente, corretor, administrador), ativação e senha. */
 @Component({
     selector: 'app-usuarios-page',
-    imports: [
+    imports: [Teclado, 
         DatePipe,
         ReactiveFormsModule,
         TableModule,
@@ -61,7 +62,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
             <div class="flex flex-col sm:flex-row gap-3 mb-4">
                 <p-iconfield class="flex-1">
                     <p-inputicon class="pi pi-search" />
-                    <input pInputText [formControl]="busca" placeholder="Buscar por nome ou e-mail" class="w-full" aria-label="Buscar usuários" />
+                    <input pInputText [formControl]="busca" appTeclado="busca" placeholder="Buscar por nome ou e-mail" class="w-full" aria-label="Buscar usuários" />
                 </p-iconfield>
                 <p-select [options]="papeisOpcoes" optionLabel="label" optionValue="value" [formControl]="papel" placeholder="Todos os papéis" [showClear]="true" styleClass="sm:w-56" ariaLabel="Filtrar por papel" />
             </div>
@@ -128,11 +129,11 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
             <form [formGroup]="form" (ngSubmit)="salvar()" class="flex flex-col gap-4" id="form-usuario">
                 <div class="flex flex-col gap-2">
                     <label for="us-nome">Nome</label>
-                    <input pInputText id="us-nome" formControlName="nome" />
+                    <input pInputText id="us-nome" appTeclado="nome" autocomplete="off" formControlName="nome" />
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="us-email">E-mail</label>
-                    <input pInputText id="us-email" type="email" formControlName="email" />
+                    <input pInputText id="us-email" appTeclado="email" autocomplete="off" type="email" formControlName="email" />
                 </div>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col gap-2">
@@ -141,7 +142,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="us-creci">CRECI</label>
-                        <input pInputText id="us-creci" formControlName="creci" />
+                        <input pInputText id="us-creci" appTeclado="codigo" formControlName="creci" />
                     </div>
                 </div>
                 <fieldset class="border-0 p-0 m-0">
@@ -166,7 +167,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                                 [mask]="ehImobiliaria() ? '99.999.999/9999-99' : '999.999.999-99'"
                                 [unmask]="true"
                                 [autoClear]="false"
-                                inputmode="numeric"
+                                appTeclado="numerico"
                                 [fluid]="true"
                                 [invalid]="docInvalido()"
                                 [attr.aria-describedby]="docInvalido() ? 'us-doc-erro' : null"
@@ -180,7 +181,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                 <label class="flex items-center gap-2"><p-toggleswitch formControlName="ativo" inputId="us-ativo" /> Conta ativa</label>
                 <div class="flex flex-col gap-2">
                     <label for="us-senha">{{ editando() ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial' }}</label>
-                    <p-password inputId="us-senha" formControlName="senha" [toggleMask]="true" [feedback]="false" [fluid]="true" autocomplete="new-password" />
+                    <p-password inputId="us-senha" appTeclado="senha" formControlName="senha" [toggleMask]="true" [feedback]="false" [fluid]="true" autocomplete="new-password" />
                 </div>
             </form>
             <ng-template #footer>
@@ -204,7 +205,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
                         <label for="us-exc-email"
                             >Para confirmar, digite o e-mail <strong>{{ u.email }}</strong></label
                         >
-                        <input pInputText id="us-exc-email" type="email" autocomplete="off" [value]="confirmacaoExclusao()" (input)="confirmacaoExclusao.set($any($event.target).value)" />
+                        <input pInputText id="us-exc-email" appTeclado="email" type="email" autocomplete="off" [value]="confirmacaoExclusao()" (input)="confirmacaoExclusao.set($any($event.target).value)" />
                     </div>
                 </div>
             }

@@ -18,6 +18,7 @@ import { DocumentoPublico, Perfil, Sessao } from '@/app/core/models/models';
 import { TelefoneInput } from '@/app/shared/components/telefone-input';
 import { digitos } from '@/app/core/pipes/formatos';
 import { cnpjValido, cpfValido } from '@/app/core/pipes/documentos';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
 
@@ -34,7 +35,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
  */
 @Component({
     selector: 'app-cadastro-form',
-    imports: [ReactiveFormsModule, FormsModule, CheckboxModule, DialogModule, DocumentoConteudo, InputTextModule, InputMaskModule, PasswordModule, ButtonModule, RadioButtonModule, MessageModule, TelefoneInput],
+    imports: [Teclado, ReactiveFormsModule, FormsModule, CheckboxModule, DialogModule, DocumentoConteudo, InputTextModule, InputMaskModule, PasswordModule, ButtonModule, RadioButtonModule, MessageModule, TelefoneInput],
     template: `
         <form [formGroup]="form" (ngSubmit)="cadastrar()" class="flex flex-col gap-5" novalidate>
             @if (modo() === 'escolha' && cadastroAnuncianteAberto()) {
@@ -75,7 +76,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
                             [mask]="ehImobiliaria() ? '99.999.999/9999-99' : '999.999.999-99'"
                             [unmask]="true"
                             [autoClear]="false"
-                            inputmode="numeric"
+                            appTeclado="numerico"
                             [fluid]="true"
                             [invalid]="invalido('documento')"
                             [ariaRequired]="true"
@@ -88,7 +89,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
                     </div>
                     <div class="flex flex-col gap-2 min-w-0">
                         <label for="cd-creci" class="font-medium">CRECI <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label>
-                        <input pInputText id="cd-creci" formControlName="creci" placeholder="Ex.: 12345-F" maxlength="30" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('creci')" [attr.aria-describedby]="invalido('creci') ? 'cd-creci-erro' : null" />
+                        <input pInputText id="cd-creci" appTeclado="codigo" formControlName="creci" placeholder="Ex.: 12345-F" maxlength="30" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('creci')" [attr.aria-describedby]="invalido('creci') ? 'cd-creci-erro' : null" />
                         @if (invalido('creci')) {
                             <small id="cd-creci-erro" class="text-red-600 dark:text-red-400">{{ erroCampo('creci') }}</small>
                         }
@@ -97,14 +98,14 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
             }
             <div class="flex flex-col gap-2 min-w-0">
                 <label for="cd-nome" class="font-medium">{{ ehImobiliaria() ? 'Nome da imobiliária' : 'Nome' }} <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label>
-                <input pInputText id="cd-nome" formControlName="nome" [autocomplete]="ehImobiliaria() ? 'organization' : 'name'" maxlength="120" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('nome')" [attr.aria-describedby]="invalido('nome') ? 'cd-nome-erro' : null" />
+                <input pInputText id="cd-nome" appTeclado="nome" formControlName="nome" [autocomplete]="ehImobiliaria() ? 'organization' : 'name'" maxlength="120" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('nome')" [attr.aria-describedby]="invalido('nome') ? 'cd-nome-erro' : null" />
                 @if (invalido('nome')) {
                     <small id="cd-nome-erro" class="text-red-600 dark:text-red-400">{{ erroCampo('nome') }}</small>
                 }
             </div>
             <div class="flex flex-col gap-2 min-w-0">
                 <label for="cd-email" class="font-medium">E-mail <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label>
-                <input pInputText id="cd-email" type="email" formControlName="email" autocomplete="email" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('email')" [attr.aria-describedby]="invalido('email') ? 'cd-email-erro' : null" />
+                <input pInputText id="cd-email" appTeclado="email" type="email" formControlName="email" autocomplete="email" class="w-full" aria-required="true" [attr.aria-invalid]="invalido('email')" [attr.aria-describedby]="invalido('email') ? 'cd-email-erro' : null" />
                 @if (invalido('email')) {
                     <small id="cd-email-erro" class="text-red-600 dark:text-red-400">{{ erroCampo('email') }}</small>
                 }
@@ -118,7 +119,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
                         mask="999.999.999-99"
                         [unmask]="true"
                         [autoClear]="false"
-                        inputmode="numeric"
+                        appTeclado="numerico"
                         [fluid]="true"
                         [invalid]="invalido('documento')"
                         placeholder="123.456.789-09"
@@ -145,7 +146,7 @@ type Campo = 'documento' | 'creci' | 'nome' | 'email' | 'telefone' | 'senha';
             </div>
             <div class="flex flex-col gap-2 min-w-0">
                 <label for="cd-senha" class="font-medium">Senha <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label>
-                <p-password inputId="cd-senha" formControlName="senha" [toggleMask]="true" [fluid]="true" autocomplete="new-password" [invalid]="invalido('senha')" />
+                <p-password inputId="cd-senha" appTeclado="senha" formControlName="senha" [toggleMask]="true" [fluid]="true" autocomplete="new-password" [invalid]="invalido('senha')" />
                 <small [class]="invalido('senha') ? 'text-red-600 dark:text-red-400' : 'text-muted-color'">{{ invalido('senha') ? erroCampo('senha') : 'Mínimo de 8 caracteres.' }}</small>
             </div>
             @if (documentos().length) {

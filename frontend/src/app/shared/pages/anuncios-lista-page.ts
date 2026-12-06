@@ -20,6 +20,7 @@ import { PageHeader } from '@/app/shared/components/page-header';
 import { StatusTag } from '@/app/shared/components/status-tag';
 import { ImovelFoto } from '@/app/shared/components/imovel-foto';
 import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
+import { Teclado } from '@/app/shared/directives/teclado';
 
 /**
  * Lista de anúncios para gestão.
@@ -28,7 +29,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
  */
 @Component({
     selector: 'app-anuncios-lista-page',
-    imports: [RouterLink, ReactiveFormsModule, TableModule, TabelaResponsiva, ButtonModule, InputTextModule, SelectModule, IconFieldModule, InputIconModule, MenuModule, TooltipModule, PrecoPipe, PageHeader, StatusTag, ImovelFoto],
+    imports: [Teclado, RouterLink, ReactiveFormsModule, TableModule, TabelaResponsiva, ButtonModule, InputTextModule, SelectModule, IconFieldModule, InputIconModule, MenuModule, TooltipModule, PrecoPipe, PageHeader, StatusTag, ImovelFoto],
     template: `
         <app-page-header [titulo]="admin ? 'Anúncios de todos os anunciantes' : 'Meus anúncios'" [subtitulo]="admin ? 'Aprove, bloqueie, destaque ou edite qualquer anúncio.' : 'Publique, pause e edite seus imóveis.'">
             <p-button label="Novo anúncio" icon="pi pi-plus" [routerLink]="base + '/novo'" />
@@ -38,7 +39,7 @@ import { TabelaResponsiva } from '@/app/shared/directives/tabela-responsiva';
             <div class="flex flex-col sm:flex-row gap-3 mb-4">
                 <p-iconfield class="flex-1">
                     <p-inputicon class="pi pi-search" />
-                    <input pInputText [formControl]="busca" placeholder="Buscar por título, bairro ou código" class="w-full" aria-label="Buscar anúncios" />
+                    <input pInputText [formControl]="busca" appTeclado="busca" placeholder="Buscar por título, bairro ou código" class="w-full" aria-label="Buscar anúncios" />
                 </p-iconfield>
                 <p-select [options]="statusOpcoes" optionLabel="label" optionValue="value" [formControl]="status" placeholder="Todos os status" [showClear]="true" styleClass="sm:w-56" ariaLabel="Filtrar por status" />
             </div>
